@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PdfController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -9,7 +10,12 @@ Route::get('account-created', function () {
 })->name('auth.account-created');
 
 Route::middleware(['auth', 'approved'])->group(function () {
-    Route::view('home', 'home')->name('home');
+    Route::get('home', [PdfController::class, 'home'])->name('home');
+    Route::get('add-pdf', [PdfController::class, 'create'])->name('add-pdf');
+    Route::post('pdfs', [PdfController::class, 'store'])->name('pdfs.store');
+    Route::get('pdfs/{pdfDocument}', [PdfController::class, 'show'])->name('pdfs.show');
+    Route::get('pdfs/{pdfDocument}/file', [PdfController::class, 'file'])->name('pdfs.file');
+    Route::get('pdfs/{pdfDocument}/thumbnail', [PdfController::class, 'thumbnail'])->name('pdfs.thumbnail');
     Route::view('vieuw/richtlijn', 'richtlijn')->name('richtlijn');
     Route::get('vieuw/richtlijn/pdf', function () {
         $path = storage_path('pdf/richtlijn.pdf');
