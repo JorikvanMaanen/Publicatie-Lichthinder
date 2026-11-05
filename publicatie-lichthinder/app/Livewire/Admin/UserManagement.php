@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Actions\Admin\UpdateUserApproval;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -209,27 +210,15 @@ class UserManagement extends Component
 
     private function saveApproval(int $userId, string $approval): bool
     {
-        $updated = DB::transaction(function () use ($userId, $approval): bool {
-            $user = User::query()->lockForUpdate()->findOrFail($userId);
+        $updated = app(UpdateUserApproval::class)->execute(User::query()->findOrFail($userId), $approval);
 
-            if ($user->is(auth()->user())
-                && $user->approval_status === User::APPROVAL_APPROVED
-                && $approval !== User::APPROVAL_APPROVED) {
-                $this->addError("approval.{$userId}", __('Je kunt je eigen goedkeuring niet intrekken.'));
-
-                return false;
-            }
-
-            $user->forceFill(['approval_status' => $approval])->save();
-
-            return true;
-        });
-
-        if ($updated) {
+        if ($updated === true) {
             $this->dispatch('approval-updated');
+        } elseif ($updated === null && auth()->id() === $userId && $approval !== User::APPROVAL_APPROVED) {
+            $this->addError("approval.{$userId}", __('Je kunt je eigen goedkeuring niet intrekken.'));
         }
 
-        return $updated;
+        return $updated !== null;
     }
 
     public function render()
@@ -254,5 +243,4 @@ class UserManagement extends Component
                 : User::query()->find($this->pendingApprovalUserId),
         ]);
     }
-
 }

@@ -3,9 +3,12 @@
 namespace Tests\Feature\Admin;
 
 use App\Livewire\Admin\UserManagement;
+use App\Mail\AccountApprovalResult;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -84,6 +87,8 @@ class UserManagementTest extends TestCase
 
     public function test_admin_can_approve_and_unapprove_users_after_confirmation(): void
     {
+        Mail::fake();
+
         $admin = User::factory()->create();
         $admin->forceFill(['role' => User::ROLE_ADMIN, 'approval_status' => User::APPROVAL_APPROVED])->save();
         $user = User::factory()->create();
@@ -104,6 +109,12 @@ class UserManagementTest extends TestCase
             ->assertSee(__('Goedgekeurd'));
 
         $this->assertSame(User::APPROVAL_APPROVED, $user->fresh()->approval_status);
+        Mail::assertQueued(AccountApprovalResult::class, function (AccountApprovalResult $mail) use ($user): bool {
+            return $mail->user->is($user)
+                && $mail->status === User::APPROVAL_APPROVED
+                && $mail->hasTo($user->email)
+                && str_contains($mail->render(), 'Je account is goedgekeurd');
+        });
 
         $component->call('requestApprovalChange', $user->id, User::APPROVAL_PENDING)
             ->assertSet('pendingApproval', User::APPROVAL_PENDING)
@@ -135,6 +146,8 @@ class UserManagementTest extends TestCase
 
     public function test_admin_can_reject_a_user_after_confirmation(): void
     {
+        Mail::fake();
+
         $admin = User::factory()->create();
         $admin->forceFill([
             'role' => User::ROLE_ADMIN,
@@ -153,6 +166,58 @@ class UserManagementTest extends TestCase
 
         $this->assertSame(User::APPROVAL_REJECTED, $user->fresh()->approval_status);
         $this->assertSame(User::APPROVAL_REJECTED, $user->fresh()->approval_status);
+        Mail::assertQueued(AccountApprovalResult::class, function (AccountApprovalResult $mail) use ($user): bool {
+            return $mail->user->is($user)
+                && $mail->status === User::APPROVAL_REJECTED
+                && $mail->hasTo($user->email)
+                && str_contains($mail->render(), 'Je account is afgekeurd');
+        });
+    }
+
+    public function test_signed_email_approval_link_requires_admin_confirmation(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => User::ROLE_ADMIN, 'approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = User::factory()->create();
+
+        $url = URL::temporarySignedRoute(
+            'admin.users.approval.confirm',
+            now()->addMinutes(10),
+            ['user' => $user->id, 'status' => User::APPROVAL_APPROVED],
+        );
+
+        $this->actingAs($admin)
+            ->get($url)
+            ->assertOk()
+            ->assertSee($user->name)
+            ->assertSee(__('Account goedkeuren'));
+
+        $this->assertSame(User::APPROVAL_PENDING, $user->fresh()->approval_status);
+
+        $this->post($url)
+            ->assertRedirect(route('admin.users', absolute: false));
+
+        $this->assertSame(User::APPROVAL_APPROVED, $user->fresh()->approval_status);
+        Mail::assertQueued(AccountApprovalResult::class, fn (AccountApprovalResult $mail): bool => $mail->user->is($user)
+            && $mail->status === User::APPROVAL_APPROVED
+            && $mail->hasTo($user->email));
+    }
+
+    public function test_signed_email_approval_link_rejects_non_admins_and_invalid_signatures(): void
+    {
+        $user = User::factory()->create();
+        $url = URL::temporarySignedRoute(
+            'admin.users.approval.confirm',
+            now()->addMinutes(10),
+            ['user' => $user->id, 'status' => User::APPROVAL_REJECTED],
+        );
+
+        $this->actingAs($user)->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($url.'&tampered=1')->assertForbidden();
+
+        $this->assertSame(User::APPROVAL_PENDING, $user->fresh()->approval_status);
     }
 
     public function test_admin_cannot_revoke_their_own_approval(): void

@@ -2,31 +2,49 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Mail\AccountCreated;
+use App\Mail\AccountPendingApproval;
+use App\Mail\RegistrationVerificationCode;
 use App\Models\User;
+use Illuminate\Cache\RateLimiter as CacheRateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Features;
+use Illuminate\Queue\Middleware\RateLimited;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_outgoing_mails_share_a_one_per_second_queue_limit(): void
     {
-        parent::setUp();
+        $mail = new RegistrationVerificationCode('Sam', '123456');
+        $middleware = $mail->middleware();
+        $limit = app(CacheRateLimiter::class)->limiter('outbound-mail')(new \stdClass);
 
-        $this->skipUnlessFortifyHas(Features::registration());
+        $this->assertSame(1000, $mail->tries);
+        $this->assertInstanceOf(RateLimited::class, $middleware[0]);
+        $this->assertSame(1, $limit->maxAttempts);
+        $this->assertSame(1, $limit->decaySeconds);
     }
 
     public function test_registration_screen_can_be_rendered(): void
     {
         $response = $this->get(route('register'));
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSeeText('Volgende stap');
     }
 
-    public function test_new_users_can_register(): void
+    public function test_user_is_created_only_after_email_code_is_verified(): void
     {
+        Mail::fake();
+        $admins = User::factory()->count(2)->create();
+        $admins->each(fn (User $admin) => $admin->forceFill([
+            'role' => User::ROLE_ADMIN,
+            'approval_status' => User::APPROVAL_APPROVED,
+        ])->save());
+
         $response = $this->post(route('register.store'), [
             'first_name' => 'John',
             'tussenvoegsel' => 'van',
@@ -37,34 +55,177 @@ class RegistrationTest extends TestCase
         ]);
 
         $response->assertSessionHasNoErrors()
-            ->assertRedirect(route('auth.account-created', absolute: false));
+            ->assertRedirect(route('register.verify', absolute: false));
 
         $this->assertGuest();
-        $user = User::where('email', 'test@example.com')->firstOrFail();
+        $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+        $this->assertDatabaseHas('registration_verifications', ['email' => 'test@example.com']);
 
+        $code = null;
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return $mail->firstName === 'John'
+                && $mail->hasTo('test@example.com')
+                && preg_match('/^\d{6}$/', $mail->code) === 1
+                && str_contains($mail->render(), $mail->code);
+        });
+
+        $this->get(route('register.verify'))->assertOk();
+
+        $wrongCode = $code === '999999' ? '000000' : '999999';
+        $this->post(route('register.verify.submit'), ['code' => $wrongCode])
+            ->assertSessionHasErrors('code');
+
+        $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+        $this->assertDatabaseHas('registration_verifications', [
+            'email' => 'test@example.com',
+            'attempts' => 1,
+        ]);
+
+        $this->post(route('register.verify.submit'), ['code' => $code])
+            ->assertRedirect(route('auth.account-created', absolute: false));
+
+        $user = User::where('email', 'test@example.com')->firstOrFail();
         $this->assertSame('John', $user->first_name);
         $this->assertSame('van', $user->tussenvoegsel);
         $this->assertSame('Doe', $user->last_name);
         $this->assertSame('John van Doe', $user->name);
         $this->assertSame(User::APPROVAL_PENDING, $user->approval_status);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertDatabaseMissing('registration_verifications', ['email' => 'test@example.com']);
 
-        $this->get(route('auth.account-created'))
-            ->assertOk();
+        Mail::assertQueued(AccountCreated::class, function (AccountCreated $mail) use ($user): bool {
+            return $mail->user->is($user)
+                && $mail->hasTo($user->email)
+                && str_contains($mail->render(), 'Je e-mailadres is bevestigd');
+        });
+
+        $notifiedAdmins = [];
+        Mail::assertQueued(AccountPendingApproval::class, function (AccountPendingApproval $mail) use (&$notifiedAdmins, $admins, $user): bool {
+            foreach ($admins as $admin) {
+                if ($mail->hasTo($admin->email)) {
+                    $notifiedAdmins[] = $admin->email;
+                }
+            }
+
+            $content = $mail->render();
+
+            return $mail->user->is($user)
+                && count($notifiedAdmins) > 0
+                && str_contains($content, $user->name)
+                && str_contains($content, $user->email)
+                && str_contains($content, 'href="')
+                && str_contains($content, 'Goedkeuren')
+                && str_contains($content, 'Afkeuren');
+        });
+
+        $this->assertEqualsCanonicalizing($admins->pluck('email')->all(), $notifiedAdmins);
     }
 
     public function test_registration_does_not_require_a_prefix(): void
     {
+        Mail::fake();
+
         $this->post(route('register.store'), [
             'first_name' => 'Jane',
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('register.verify', absolute: false));
 
-        $user = User::where('email', 'jane@example.com')->firstOrFail();
+        $this->assertDatabaseMissing('users', ['email' => 'jane@example.com']);
+        $this->assertDatabaseHas('registration_verifications', ['email' => 'jane@example.com']);
+    }
 
-        $this->assertNull($user->tussenvoegsel);
-        $this->assertSame('Jane Doe', $user->name);
+    public function test_expired_code_cannot_create_an_account(): void
+    {
+        Mail::fake();
+
+        $this->post(route('register.store'), [
+            'first_name' => 'Sam',
+            'last_name' => 'Example',
+            'email' => 'sam@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect(route('register.verify', absolute: false));
+
+        $code = null;
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+
+        $this->travel(11)->minutes();
+
+        $this->post(route('register.verify.submit'), ['code' => $code])
+            ->assertSessionHasErrors('code');
+
+        $this->assertDatabaseMissing('users', ['email' => 'sam@example.com']);
+        $this->assertDatabaseMissing('registration_verifications', ['email' => 'sam@example.com']);
+    }
+
+    public function test_resending_code_invalidates_the_previous_code(): void
+    {
+        Mail::fake();
+
+        $registration = [
+            'first_name' => 'Alex',
+            'last_name' => 'Example',
+            'email' => 'alex@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ];
+
+        $this->post(route('register.store'), $registration)
+            ->assertRedirect(route('register.verify', absolute: false));
+
+        $this->get(route('register.verify'))
+            ->assertOk()
+            ->assertSee('data-resend-cooldown=', false)
+            ->assertDontSee('placeholder="123456"', false);
+
+        $this->post(route('register.store'), $registration)
+            ->assertRedirect(route('register.verify', absolute: false));
+
+        $this->post(route('register.verify.resend'))
+            ->assertSessionHasNoErrors();
+
+        $codes = [];
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$codes): bool {
+            $codes[] = $mail->code;
+
+            return true;
+        });
+
+        $this->assertCount(1, $codes);
+
+        $this->travel(61)->seconds();
+
+        $this->post(route('register.verify.resend'))
+            ->assertSessionHasNoErrors();
+
+        $codes = [];
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$codes): bool {
+            $codes[] = $mail->code;
+
+            return true;
+        });
+
+        $this->assertCount(2, $codes);
+        $this->assertNotSame($codes[0], $codes[1]);
+        $this->assertDatabaseMissing('users', ['email' => 'alex@example.com']);
+
+        $this->post(route('register.verify.submit'), ['code' => $codes[0]])
+            ->assertSessionHasErrors('code');
+
+        $this->post(route('register.verify.submit'), ['code' => $codes[1]])
+            ->assertRedirect(route('auth.account-created', absolute: false));
+
+        $user = User::where('email', 'alex@example.com')->firstOrFail();
+        $this->assertNotNull($user->email_verified_at);
     }
 }
