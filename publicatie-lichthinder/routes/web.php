@@ -1,13 +1,40 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountApprovalController;
+use App\Http\Controllers\Auth\RegistrationVerificationController;
 use App\Http\Controllers\PdfController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
 
+Route::middleware('guest')->group(function () {
+    Route::get('register', [RegistrationVerificationController::class, 'create'])
+        ->name('register');
+    Route::post('register', [RegistrationVerificationController::class, 'sendCode'])
+        ->middleware('throttle:registration-send')
+        ->name('register.store');
+    Route::get('register/verify', [RegistrationVerificationController::class, 'show'])
+        ->name('register.verify');
+    Route::post('register/verify', [RegistrationVerificationController::class, 'verify'])
+        ->middleware('throttle:registration-verify')
+        ->name('register.verify.submit');
+    Route::post('register/verify/resend', [RegistrationVerificationController::class, 'resend'])
+        ->middleware('throttle:registration-resend')
+        ->name('register.verify.resend');
+});
+
 Route::get('account-created', function () {
     return view('layouts.auth.account-created');
 })->name('auth.account-created');
+
+Route::middleware(['auth', 'can:manage-users', 'signed'])->group(function () {
+    Route::get('admin/users/{user}/approval/{status}', [AccountApprovalController::class, 'confirm'])
+        ->whereIn('status', ['approved', 'rejected'])
+        ->name('admin.users.approval.confirm');
+    Route::post('admin/users/{user}/approval/{status}', [AccountApprovalController::class, 'update'])
+        ->whereIn('status', ['approved', 'rejected'])
+        ->name('admin.users.approval.update');
+});
 
 Route::middleware(['auth', 'approved'])->group(function () {
     Route::get('home', [PdfController::class, 'home'])->name('home');

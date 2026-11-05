@@ -103,5 +103,17 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($throttleKey);
         });
+
+        RateLimiter::for('registration-send', function (Request $request) {
+            return Limit::perMinute(3)->by('registration-send|'.$request->ip());
+        });
+
+        RateLimiter::for('registration-verify', function (Request $request) {
+            return Limit::perMinute(10)->by('registration-verify|'.$request->ip());
+        });
+
+        RateLimiter::for('registration-resend', function (Request $request) {
+            return Limit::perMinute(1)->by('registration-resend|'.$request->ip());
+        });
     }
 }
