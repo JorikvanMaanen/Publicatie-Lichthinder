@@ -45,12 +45,14 @@
                 </a>
             @endforeach
 
-            <a href="{{ route('add-pdf') }}" wire:navigate class="block">
-                <div class="flex aspect-[472/668] max-w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-zinc-300 bg-white/70 p-6 text-center text-zinc-600 transition hover:border-accent hover:bg-white/90 hover:text-zinc-900">
-                    <span aria-hidden="true" class="text-7xl font-light leading-none">+</span>
-                    <span class="text-lg font-medium">PDF toevoegen</span>
-                </div>
-            </a>
+            @can('manage-users')
+                <a href="{{ route('add-pdf') }}" wire:navigate class="block">
+                    <div class="flex aspect-[472/668] max-w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-zinc-300 bg-white/70 p-6 text-center text-zinc-600 transition hover:border-accent hover:bg-white/90 hover:text-zinc-900">
+                        <span aria-hidden="true" class="text-7xl font-light leading-none">+</span>
+                        <span class="text-lg font-medium">PDF toevoegen</span>
+                    </div>
+                </a>
+            @endcan
         </div>
     </div>
 </x-layouts::app>

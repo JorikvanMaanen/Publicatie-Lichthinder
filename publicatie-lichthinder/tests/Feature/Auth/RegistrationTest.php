@@ -33,7 +33,9 @@ class RegistrationTest extends TestCase
         $response = $this->get(route('register'));
 
         $response->assertOk()
-            ->assertSeeText('Volgende stap');
+            ->assertSeeText('Volgende stap')
+            ->assertSee('name="company"', false)
+            ->assertSee('required', false);
     }
 
     public function test_user_is_created_only_after_email_code_is_verified(): void
@@ -49,6 +51,7 @@ class RegistrationTest extends TestCase
             'first_name' => 'John',
             'tussenvoegsel' => 'van',
             'last_name' => 'Doe',
+            'company' => 'Licht BV',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -90,6 +93,7 @@ class RegistrationTest extends TestCase
         $this->assertSame('John', $user->first_name);
         $this->assertSame('van', $user->tussenvoegsel);
         $this->assertSame('Doe', $user->last_name);
+        $this->assertSame('Licht BV', $user->company);
         $this->assertSame('John van Doe', $user->name);
         $this->assertSame(User::APPROVAL_PENDING, $user->approval_status);
         $this->assertNotNull($user->email_verified_at);
@@ -130,6 +134,7 @@ class RegistrationTest extends TestCase
         $this->post(route('register.store'), [
             'first_name' => 'Jane',
             'last_name' => 'Doe',
+            'company' => 'Voorbeeld BV',
             'email' => 'jane@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -147,6 +152,7 @@ class RegistrationTest extends TestCase
         $this->post(route('register.store'), [
             'first_name' => 'Sam',
             'last_name' => 'Example',
+            'company' => 'Voorbeeld BV',
             'email' => 'sam@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -175,6 +181,7 @@ class RegistrationTest extends TestCase
         $registration = [
             'first_name' => 'Alex',
             'last_name' => 'Example',
+            'company' => 'Voorbeeld BV',
             'email' => 'alex@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -227,5 +234,21 @@ class RegistrationTest extends TestCase
 
         $user = User::where('email', 'alex@example.com')->firstOrFail();
         $this->assertNotNull($user->email_verified_at);
+    }
+
+    public function test_registration_requires_a_company_name(): void
+    {
+        Mail::fake();
+
+        $this->post(route('register.store'), [
+            'first_name' => 'Sam',
+            'last_name' => 'Example',
+            'email' => 'sam@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors('company');
+
+        $this->assertDatabaseMissing('registration_verifications', ['email' => 'sam@example.com']);
+        Mail::assertNothingQueued();
     }
 }

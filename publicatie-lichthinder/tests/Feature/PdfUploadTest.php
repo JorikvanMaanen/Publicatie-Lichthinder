@@ -32,11 +32,10 @@ class PdfUploadTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
     }
 
-    public function test_approved_user_can_upload_a_pdf_and_open_it_from_home(): void
+    public function test_approved_admin_can_upload_a_pdf_and_open_it_from_home(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create();
-        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = $this->approvedAdmin();
         $this->actingAs($user);
 
         $this->post(route('pdfs.store'), [
@@ -54,6 +53,7 @@ class PdfUploadTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Mijn lichtplan')
+            ->assertSee(route('add-pdf'))
             ->assertSee(route('pdfs.thumbnail', $pdfDocument))
             ->assertSee(route('pdfs.show', $pdfDocument))
             ->assertSee('wire:navigate', false)
@@ -79,11 +79,10 @@ class PdfUploadTest extends TestCase
             ->assertHeader('content-type', 'image/png');
     }
 
-    public function test_approved_user_can_upload_an_optional_cover_and_page_names(): void
+    public function test_approved_admin_can_upload_an_optional_cover_and_page_names(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create();
-        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = $this->approvedAdmin();
         $this->actingAs($user);
 
         $this->post(route('pdfs.store'), [
@@ -110,11 +109,10 @@ class PdfUploadTest extends TestCase
             ->assertHeader('content-type', 'image/png');
     }
 
-    public function test_approved_user_can_upload_a_pdf_without_a_cover_or_javascript_thumbnail(): void
+    public function test_approved_admin_can_upload_a_pdf_without_a_cover_or_javascript_thumbnail(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create();
-        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = $this->approvedAdmin();
         $this->actingAs($user);
 
         $this->post(route('pdfs.store'), [
@@ -136,8 +134,7 @@ class PdfUploadTest extends TestCase
     public function test_upload_rejects_files_that_are_not_pdfs(): void
     {
         Storage::fake('local');
-        $user = User::factory()->create();
-        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = $this->approvedAdmin();
         $this->actingAs($user);
 
         $this->from(route('add-pdf'))->post(route('pdfs.store'), [
@@ -146,6 +143,22 @@ class PdfUploadTest extends TestCase
             'thumbnail' => $this->fakePngThumbnail(),
         ])->assertSessionHasErrors('pdf');
 
+        $this->assertDatabaseCount('pdf_documents', 0);
+    }
+
+    public function test_approved_user_cannot_see_or_use_pdf_upload(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+        $this->actingAs($user);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('PDF toevoegen')
+            ->assertDontSee(route('add-pdf'));
+
+        $this->get(route('add-pdf'))->assertForbidden();
+        $this->post(route('pdfs.store'))->assertForbidden();
         $this->assertDatabaseCount('pdf_documents', 0);
     }
 
@@ -176,5 +189,16 @@ class PdfUploadTest extends TestCase
         $this->assertNotFalse($contents);
 
         return UploadedFile::fake()->createWithContent('thumbnail.png', $contents);
+    }
+
+    private function approvedAdmin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill([
+            'approval_status' => User::APPROVAL_APPROVED,
+            'role' => User::ROLE_ADMIN,
+        ])->save();
+
+        return $admin;
     }
 }

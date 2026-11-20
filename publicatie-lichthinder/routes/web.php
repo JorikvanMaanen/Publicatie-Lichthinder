@@ -38,8 +38,10 @@ Route::middleware(['auth', 'can:manage-users', 'signed'])->group(function () {
 
 Route::middleware(['auth', 'approved'])->group(function () {
     Route::get('home', [PdfController::class, 'home'])->name('home');
-    Route::get('add-pdf', [PdfController::class, 'create'])->name('add-pdf');
-    Route::post('pdfs', [PdfController::class, 'store'])->name('pdfs.store');
+    Route::middleware('can:manage-users')->group(function () {
+        Route::get('add-pdf', [PdfController::class, 'create'])->name('add-pdf');
+        Route::post('pdfs', [PdfController::class, 'store'])->name('pdfs.store');
+    });
     Route::get('pdfs/{pdfDocument}', [PdfController::class, 'show'])->name('pdfs.show');
     Route::get('pdfs/{pdfDocument}/file', [PdfController::class, 'file'])->name('pdfs.file');
     Route::get('pdfs/{pdfDocument}/thumbnail', [PdfController::class, 'thumbnail'])->name('pdfs.thumbnail');
