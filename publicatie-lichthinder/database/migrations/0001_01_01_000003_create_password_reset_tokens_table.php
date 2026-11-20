@@ -8,15 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('pdf_documents', function (Blueprint $table) {
-            $table->json('page_names')->nullable();
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('pdf_documents', function (Blueprint $table) {
-            $table->dropColumn('page_names');
-        });
+        Schema::dropIfExists('password_reset_tokens');
     }
 };

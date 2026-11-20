@@ -14,6 +14,7 @@ return new class extends Migration
             $table->text('registration_data');
             $table->unsignedTinyInteger('attempts')->default(0);
             $table->timestamp('expires_at')->index();
+            $table->timestamp('resend_available_at')->nullable();
             $table->timestamps();
         });
     }

@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
  * @property string|null $tussenvoegsel
  * @property string|null $last_name
  * @property string|null $company
+ * @property string|null $phone
  * @property string $email
  * @property string $approval_status
  * @property string $role
@@ -27,7 +28,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'first_name', 'tussenvoegsel', 'last_name', 'company', 'email', 'password'])]
+#[Fillable(['name', 'first_name', 'tussenvoegsel', 'last_name', 'company', 'phone', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

@@ -25,7 +25,7 @@
             <div class="sm:col-span-4">
                 <flux:input
                     name="tussenvoegsel"
-                    :label="__('Tussenvoegsel*')"
+                    :label="__('Tussenvoegsel')"
                     :value="old('tussenvoegsel')"
                     type="text"
                     autocomplete="additional-name"
@@ -54,6 +54,17 @@
                     required
                     autocomplete="organization"
                     :placeholder="__('Bedrijf')"
+                />
+            </div>
+
+            <div class="sm:col-span-12">
+                <flux:input
+                    name="phone"
+                    :label="__('Telefoonnummer (optioneel)')"
+                    :value="old('phone')"
+                    type="tel"
+                    autocomplete="tel"
+                    :placeholder="__('Telefoonnummer')"
                 />
             </div>
 

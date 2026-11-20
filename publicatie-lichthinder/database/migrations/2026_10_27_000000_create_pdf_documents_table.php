@@ -12,6 +12,8 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('path');
+            $table->string('thumbnail_path')->nullable();
+            $table->json('page_names')->nullable();
             $table->timestamps();
         });
     }

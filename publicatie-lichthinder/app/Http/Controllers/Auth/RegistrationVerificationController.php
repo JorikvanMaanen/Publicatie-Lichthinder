@@ -30,14 +30,26 @@ class RegistrationVerificationController
 
     public function sendCode(Request $request, CreateNewUser $createNewUser): RedirectResponse
     {
+        $email = $request->input('email');
+
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower($email)]);
+        }
+
         $data = $createNewUser->validateRegistration($request->all());
-        $data['email'] = Str::lower($data['email']);
 
         $existing = DB::table('registration_verifications')
             ->where('email', $data['email'])
             ->first();
 
         if ($existing && now()->lessThan($existing->expires_at)) {
+            DB::table('registration_verifications')
+                ->where('email', $data['email'])
+                ->update([
+                    'registration_data' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+                    'updated_at' => now(),
+                ]);
+
             $request->session()->put('registration_verification_email', $data['email']);
 
             return redirect()->route('register.verify')

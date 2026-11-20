@@ -8,15 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('pdf_documents', function (Blueprint $table) {
-            $table->string('thumbnail_path')->nullable();
+        Schema::create('cache_locks', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->string('owner');
+            $table->bigInteger('expiration')->index();
         });
     }
 
     public function down(): void
     {
-        Schema::table('pdf_documents', function (Blueprint $table) {
-            $table->dropColumn('thumbnail_path');
-        });
+        Schema::dropIfExists('cache_locks');
     }
 };

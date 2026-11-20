@@ -35,6 +35,7 @@ class RegistrationTest extends TestCase
         $response->assertOk()
             ->assertSeeText('Volgende stap')
             ->assertSee('name="company"', false)
+            ->assertSee('name="phone"', false)
             ->assertSee('required', false);
     }
 
@@ -52,6 +53,7 @@ class RegistrationTest extends TestCase
             'tussenvoegsel' => 'van',
             'last_name' => 'Doe',
             'company' => 'Licht BV',
+            'phone' => '+31 6 1234 5678',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -94,6 +96,7 @@ class RegistrationTest extends TestCase
         $this->assertSame('van', $user->tussenvoegsel);
         $this->assertSame('Doe', $user->last_name);
         $this->assertSame('Licht BV', $user->company);
+        $this->assertSame('+31 6 1234 5678', $user->phone);
         $this->assertSame('John van Doe', $user->name);
         $this->assertSame(User::APPROVAL_PENDING, $user->approval_status);
         $this->assertNotNull($user->email_verified_at);
@@ -143,6 +146,68 @@ class RegistrationTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'jane@example.com']);
         $this->assertDatabaseHas('registration_verifications', ['email' => 'jane@example.com']);
+    }
+
+    public function test_resubmitting_registration_updates_profile_data_before_verification(): void
+    {
+        Mail::fake();
+
+        $this->post(route('register.store'), [
+            'first_name' => 'Alex',
+            'tussenvoegsel' => 'de',
+            'last_name' => 'Oud',
+            'company' => 'Oud BV',
+            'email' => 'alex@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect(route('register.verify', absolute: false));
+
+        $code = null;
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+
+        $this->post(route('register.store'), [
+            'first_name' => 'Alexandra',
+            'tussenvoegsel' => 'van',
+            'last_name' => 'Nieuw',
+            'company' => 'Nieuw BV',
+            'email' => 'alex@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect(route('register.verify', absolute: false));
+
+        Mail::assertQueued(RegistrationVerificationCode::class, 1);
+
+        $this->post(route('register.verify.submit'), ['code' => $code])
+            ->assertRedirect(route('auth.account-created', absolute: false));
+
+        $user = User::where('email', 'alex@example.com')->firstOrFail();
+        $this->assertSame('Alexandra', $user->first_name);
+        $this->assertSame('van', $user->tussenvoegsel);
+        $this->assertSame('Nieuw', $user->last_name);
+        $this->assertSame('Nieuw BV', $user->company);
+        $this->assertSame('Alexandra van Nieuw', $user->name);
+    }
+
+    public function test_registration_email_uniqueness_is_case_insensitive(): void
+    {
+        Mail::fake();
+        User::factory()->create(['email' => 'alex@example.com']);
+
+        $this->post(route('register.store'), [
+            'first_name' => 'Alex',
+            'last_name' => 'Example',
+            'company' => 'Voorbeeld BV',
+            'email' => 'Alex@Example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('registration_verifications', ['email' => 'alex@example.com']);
+        Mail::assertNothingQueued();
     }
 
     public function test_expired_code_cannot_create_an_account(): void
