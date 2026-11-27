@@ -5,8 +5,11 @@
     @include('partials.head')
 </head>
 
-<body class="min-h-screen bg-white">
-    <flux:header container class="border-b border-zinc-200 bg-zinc-50">
+<body
+    class="app-body min-h-screen antialiased"
+    style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_lichtblauw.jpg') }}'); background-position: center; background-size: cover; background-attachment: fixed;"
+>
+    <flux:header container class="app-shell-header border-b border-zinc-200">
         <flux:sidebar.toggle class="lg:hidden mr-2" icon="bars-2" inset="left" />
 
         <x-app-logo href="{{ route('home') }}" wire:navigate />
@@ -47,7 +50,7 @@
 
     <!-- Mobile Menu -->
     <flux:sidebar collapsible="mobile" sticky
-        class="lg:hidden border-e border-zinc-200 bg-zinc-50">
+        class="app-shell-sidebar lg:hidden border-e border-zinc-200">
         <flux:sidebar.header>
             <x-app-logo :sidebar="true" href="{{ route('home') }}" wire:navigate />
             <flux:sidebar.collapse

@@ -8,7 +8,7 @@
             </flux:heading>
         </div>
 
-        <div class="rounded-lg border border-zinc-200 p-4 text-sm">
+        <div class="nsvv-panel-soft rounded-lg p-4 text-sm">
             @if (session('account_status') === 'rejected')
                 <p class="font-medium text-zinc-900">
                     {{ __('Je account is afgekeurd en je hebt geen toegang tot de applicatie.') }}

@@ -1,5 +1,5 @@
 <x-layouts::app :title="$pdfDocument ? 'PDF bewerken' : 'PDF toevoegen'">
-    <div class="mx-auto w-full max-w-2xl p-6 lg:p-8">
+    <div class="nsvv-panel mx-auto w-full max-w-2xl rounded-xl p-6 lg:p-8">
         <a
             href="{{ route('home') }}"
             wire:navigate

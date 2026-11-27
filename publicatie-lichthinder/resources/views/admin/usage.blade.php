@@ -5,7 +5,7 @@
             <flux:subheading>{{ __('Bekijk gebruikssessies. Een sessie telt één keer, ook bij verversen.') }}</flux:subheading>
         </div>
 
-        <section class="mb-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5" aria-labelledby="usage-period-heading">
+        <section class="nsvv-panel-soft mb-6 rounded-xl p-4 sm:p-5" aria-labelledby="usage-period-heading">
             <div class="mb-3">
                 <h2 id="usage-period-heading" class="text-sm font-semibold text-zinc-900">{{ __('Toon gegevens voor') }}</h2>
                 <p class="mt-1 text-sm text-zinc-500">{{ __('Kies een periode of stel zelf het aantal jaren in.') }}</p>
@@ -20,13 +20,13 @@
                     <a
                         href="{{ route('admin.usage', ['period' => $option]) }}"
                         @if ($period === $option) aria-current="page" @endif
-                        class="rounded-lg border px-3 py-2 text-sm font-medium transition {{ $period === $option ? 'border-blue-700 bg-blue-700 text-white' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100' }}"
+                        class="rounded-lg border px-3 py-2 text-sm font-medium transition {{ $period === $option ? 'border-[#1d2a44] bg-[#1d2a44] text-white' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100' }}"
                     >{{ $label }}</a>
                 @endforeach
                 <a
                     href="{{ route('admin.usage', ['years' => $years]) }}"
                     @if ($period === 'custom') aria-current="page" @endif
-                    class="rounded-lg border px-3 py-2 text-sm font-medium transition {{ $period === 'custom' ? 'border-blue-700 bg-blue-700 text-white' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100' }}"
+                    class="rounded-lg border px-3 py-2 text-sm font-medium transition {{ $period === 'custom' ? 'border-[#1d2a44] bg-[#1d2a44] text-white' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100' }}"
                 >{{ __('Aangepast') }}</a>
             </nav>
 
@@ -54,13 +54,13 @@
         </section>
 
         <section aria-label="{{ __('Totalen voor :period', ['period' => $periodLabel]) }}">
-            <article class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <article class="nsvv-panel rounded-xl p-5">
                 <p class="text-sm font-medium text-zinc-600">{{ __('Gebruikssessies') }}</p>
                 <p class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900">{{ number_format($totalUsage) }}</p>
             </article>
         </section>
 
-        <section class="mt-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
+        <section class="nsvv-panel mt-6 rounded-xl p-4 sm:p-6">
             <div class="mb-5">
                 <h2 class="text-lg font-semibold text-zinc-900">{{ __('Gebruik per periode') }}</h2>
                 <p class="text-sm text-zinc-500">{{ $periodLabel }}</p>
@@ -83,10 +83,10 @@
                     @endfor
 
                     @if (count($points) > 0)
-                        <polyline points="{{ $usageLine }}" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                        <polyline points="{{ $usageLine }}" fill="none" stroke="#91b9d2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
 
                         @foreach ($points as $point)
-                            <circle cx="{{ $point['x'] }}" cy="{{ $point['usage_y'] }}" r="3.5" fill="#16a34a" />
+                            <circle cx="{{ $point['x'] }}" cy="{{ $point['usage_y'] }}" r="3.5" fill="#1d2a44" />
                         @endforeach
 
                         @foreach ($labelIndexes as $index)

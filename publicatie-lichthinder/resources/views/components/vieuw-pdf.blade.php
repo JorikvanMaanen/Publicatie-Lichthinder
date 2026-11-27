@@ -12,7 +12,7 @@
 >
     <h1 class="sr-only">{{ $title }}</h1>
 
-    <aside class="{{ $searchable ? 'hidden sm:block' : '' }} h-full w-56 shrink-0 overflow-y-auto border-r border-zinc-300 bg-zinc-50 p-3 sm:w-64 lg:w-72">
+    <aside class="{{ $searchable ? 'hidden sm:block' : '' }} nsvv-panel-soft h-full w-56 shrink-0 overflow-y-auto border-r border-zinc-300 p-3 sm:w-64 lg:w-72">
         <h2 class="mb-2 text-sm font-semibold">{{ __('Inhoud') }}</h2>
         <nav
             data-pdf-pages
@@ -23,9 +23,9 @@
         ></nav>
     </aside>
 
-    <div class="relative min-h-0 w-full flex-1 overflow-hidden bg-white">
+    <div class="nsvv-panel relative min-h-0 w-full flex-1 overflow-hidden">
         @if ($searchable)
-            <div class="absolute inset-x-0 top-0 z-20 flex items-center gap-2 border-b border-zinc-300 bg-white p-3">
+            <div class="nsvv-panel-soft absolute inset-x-0 top-0 z-20 flex items-center gap-2 border-b border-zinc-300 p-3">
                 <label for="pdf-search" class="sr-only">{{ __('Zoek in de richtlijn') }}</label>
                 <input
                     id="pdf-search"
@@ -56,7 +56,7 @@
             data-pdf-viewer
             data-pdf-url="{{ $pdfUrl }}"
             data-watermark-name="{{ auth()->user()->name }}"
-            class="absolute inset-x-0 bottom-0 {{ $searchable ? 'top-16' : 'top-0' }} overflow-y-auto scroll-smooth bg-white"
+            class="nsvv-panel-soft absolute inset-x-0 bottom-0 {{ $searchable ? 'top-16' : 'top-0' }} overflow-y-auto scroll-smooth"
             aria-label="{{ $title }}"
         >
             @unless ($restrictPdfInteraction)

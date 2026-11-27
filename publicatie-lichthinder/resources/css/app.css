@@ -23,14 +23,17 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    --color-accent: #1d2a44;
+    --color-accent-content: #1d2a44;
     --color-accent-foreground: var(--color-white);
 }
 
 @layer base {
     :root {
         color-scheme: light;
+        --nsvv-navy: #1d2a44;
+        --nsvv-blue: #b8d8eb;
+        --nsvv-line: rgb(29 42 68 / 14%);
     }
 
     *,
@@ -39,6 +42,178 @@
     ::backdrop,
     ::file-selector-button {
         border-color: var(--color-gray-200, currentColor);
+    }
+}
+
+@layer components {
+    .app-body {
+        background-color: #edf6fb;
+        background-image: var(--nsvv-background-blue) !important;
+        background-position: center;
+        background-size: cover;
+        background-attachment: fixed;
+    }
+
+    .app-body flux-main,
+    .app-body [data-flux-main],
+    .app-body main {
+        background-color: #edf6fb !important;
+        background-image: var(--nsvv-background-blue) !important;
+        background-position: center;
+        background-size: cover;
+        background-attachment: fixed;
+    }
+
+    .app-shell-sidebar {
+        background-color: rgb(255 255 255 / 94%) !important;
+        background-image:
+            linear-gradient(rgb(255 255 255 / 82%), rgb(255 255 255 / 82%)),
+            var(--nsvv-background-white);
+        background-position: center;
+        background-size: cover;
+        backdrop-filter: blur(14px);
+    }
+
+    .app-shell-header {
+        background-color: rgb(255 255 255 / 88%) !important;
+        backdrop-filter: blur(14px);
+    }
+
+    .app-main {
+        background: transparent;
+    }
+
+    .auth-page {
+        background-color: #eef6fb;
+        background-image:
+            linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 78%)),
+            var(--nsvv-background-white);
+        background-position: center;
+        background-size: cover;
+    }
+
+    .auth-login,
+    .auth-home-background {
+        background-color: #edf6fb;
+        background-image: var(--nsvv-background-blue);
+        background-position: center;
+        background-size: cover;
+        background-attachment: fixed;
+    }
+
+    .auth-login .auth-content-panel,
+    .auth-login .auth-content-panel * {
+        color: #1d2a44;
+    }
+
+    .auth-login .auth-content-panel .auth-primary-button,
+    .auth-login .auth-content-panel .auth-primary-button * {
+        color: #fff !important;
+    }
+
+    .auth-content-panel {
+        width: 100%;
+        margin-top: 1.25rem;
+        border: 1px solid rgb(255 255 255 / 72%);
+        border-radius: 1rem;
+        background: rgb(255 255 255 / 94%);
+        box-shadow: 0 24px 60px rgb(29 42 68 / 24%);
+        padding: 2rem;
+        backdrop-filter: blur(18px);
+    }
+
+    .auth-split-photo {
+        background-color: var(--nsvv-navy);
+        background-image:
+            linear-gradient(150deg, rgb(29 42 68 / 38%), rgb(29 42 68 / 82%)),
+            var(--nsvv-background-night);
+        background-position: center;
+        background-size: cover;
+    }
+
+    .auth-card {
+        background-color: rgb(255 255 255 / 94%) !important;
+        border-color: rgb(255 255 255 / 70%) !important;
+        box-shadow: 0 20px 50px rgb(29 42 68 / 14%) !important;
+        backdrop-filter: blur(18px);
+    }
+
+    .nsvv-panel {
+        background-color: rgb(255 255 255 / 92%) !important;
+        border: 1px solid rgb(29 42 68 / 10%) !important;
+        box-shadow: 0 12px 34px rgb(29 42 68 / 8%) !important;
+        backdrop-filter: blur(12px);
+    }
+
+    .nsvv-panel-soft {
+        background-color: rgb(238 246 251 / 82%) !important;
+        border: 1px solid rgb(29 42 68 / 9%) !important;
+    }
+
+    .nsvv-control {
+        background-color: rgb(255 255 255 / 96%) !important;
+        border-color: rgb(29 42 68 / 18%) !important;
+        color: #1d2a44;
+    }
+
+    .nsvv-control:focus {
+        border-color: #91b9d2 !important;
+        outline: none;
+        box-shadow: 0 0 0 3px rgb(145 185 210 / 24%);
+    }
+
+    [data-flux-sidebar] [data-current="true"],
+    [data-flux-sidebar] [aria-current="page"] {
+        background-color: rgb(184 216 235 / 48%);
+        color: var(--nsvv-navy);
+    }
+
+    .app-body flux-main,
+    .app-body main,
+    .app-body section,
+    .app-body article {
+        scrollbar-color: #91b9d2 transparent;
+    }
+
+    .app-body [class*="rounded"][class*="border"] {
+        border-color: var(--nsvv-line);
+    }
+
+    .app-body [class*="shadow"] {
+        box-shadow: 0 12px 34px rgb(29 42 68 / 8%);
+    }
+
+    .app-body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    .app-body select,
+    .app-body textarea,
+    .auth-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+        border-color: rgb(29 42 68 / 18%);
+        background-color: rgb(255 255 255 / 92%);
+        color: #1d2a44;
+    }
+
+    .app-body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+    .app-body select:focus,
+    .app-body textarea:focus,
+    .auth-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus {
+        border-color: #91b9d2;
+        box-shadow: 0 0 0 3px rgb(145 185 210 / 22%);
+        outline: none;
+    }
+
+    .app-body table,
+    .app-body dl,
+    .app-body form {
+        border-color: rgb(29 42 68 / 10%);
+    }
+
+    .app-body table thead,
+    .app-body table tbody tr {
+        background-color: rgb(255 255 255 / 72%);
+    }
+
+    .app-body table tbody tr:hover {
+        background-color: rgb(184 216 235 / 24%);
     }
 }
 

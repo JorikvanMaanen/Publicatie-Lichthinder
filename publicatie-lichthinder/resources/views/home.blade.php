@@ -1,7 +1,6 @@
 <x-layouts::app :title="__('Home')">
     <div
         class="-m-6 flex min-h-screen flex-1 flex-col gap-4 bg-cover bg-center bg-no-repeat lg:-m-8"
-        style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_wit.jpg') }}')"
     >
         <div class="grid auto-rows-min gap-4 p-6 md:grid-cols-3 lg:p-8">
             <x-auth-session-status class="md:col-span-3" :status="session('status')" />
@@ -18,7 +17,7 @@
             @foreach ($pdfDocuments as $pdfDocument)
                 <div class="relative">
                     <a href="{{ route('pdfs.show', $pdfDocument) }}" wire:navigate class="block">
-                        <div class="relative aspect-[472/668] max-w-full overflow-hidden rounded-xl border border-zinc-200 bg-white/90 text-center shadow-sm transition hover:border-accent hover:shadow-md">
+                        <div class="nsvv-panel relative aspect-[472/668] max-w-full overflow-hidden rounded-xl text-center transition hover:border-accent hover:shadow-md">
                             @if ($pdfDocument->thumbnail_path)
                                 <img
                                     src="{{ route('pdfs.thumbnail', $pdfDocument) }}"
@@ -56,7 +55,7 @@
 
             @can('manage-users')
                 <a href="{{ route('add-pdf') }}" wire:navigate class="block">
-                    <div class="flex aspect-[472/668] max-w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-zinc-300 bg-white/70 p-6 text-center text-zinc-600 transition hover:border-accent hover:bg-white/90 hover:text-zinc-900">
+                    <div class="nsvv-panel flex aspect-[472/668] max-w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed p-6 text-center text-zinc-600 transition hover:border-accent hover:bg-white/90 hover:text-zinc-900">
                         <span aria-hidden="true" class="text-7xl font-light leading-none">+</span>
                         <span class="text-lg font-medium">PDF toevoegen</span>
                     </div>

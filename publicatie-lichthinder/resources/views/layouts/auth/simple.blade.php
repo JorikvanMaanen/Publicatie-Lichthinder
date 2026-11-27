@@ -3,9 +3,11 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white antialiased">
-        <div class="bg-background flex min-h-svh flex-col items-center justify-center {{ request()->routeIs('login', 'register') ? 'gap-4' : 'gap-8' }} p-6 md:p-10">
-            <div class="flex w-full max-w-sm flex-col ">
+    <body
+        class="auth-page {{ request()->routeIs('login', 'register') ? 'auth-login' : '' }} {{ (request()->routeIs('register.verify', 'password.confirm') || (request()->routeIs('auth.account-created') && session('account_status') !== 'rejected')) ? 'auth-home-background' : '' }} min-h-screen antialiased"
+    >
+        <div class="flex min-h-svh flex-col items-center justify-center {{ request()->routeIs('login', 'register') ? 'gap-4' : 'gap-8' }} p-6 md:p-10">
+            <div class="flex w-full {{ request()->routeIs('register') ? 'max-w-md' : 'max-w-sm' }} flex-col">
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-3 font-medium" wire:navigate>
                     <span class="{{ request()->routeIs('login', 'register') ? 'flex h-56 w-56 items-center justify-center rounded-md' : 'flex h-16 w-16 items-center justify-center rounded-md' }}">
                         @if (request()->routeIs('login', 'register'))
@@ -20,7 +22,7 @@
                     </span>
                     <span class="sr-only">{{ config('app.name', 'Lichtdatabank') }}</span>
                 </a>
-                <div class="flex flex-col gap-6">
+                <div class="auth-content-panel flex flex-col gap-6">
                     {{ $slot }}
                 </div>
             </div>

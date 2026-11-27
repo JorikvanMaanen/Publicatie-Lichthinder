@@ -4,10 +4,10 @@
         <flux:subheading>{{ __('Bekijk gebruikers en wijzig hun rol.') }}</flux:subheading>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+    <div class="nsvv-panel overflow-hidden rounded-xl">
         <div class="overflow-x-auto">
             <table class="min-w-[900px] w-full text-left text-sm">
-                <thead class="bg-zinc-50 text-zinc-600">
+                <thead class="nsvv-panel-soft text-zinc-600">
                     <tr>
                         <th scope="col" class="whitespace-nowrap px-4 py-3 font-medium">{{ __('Naam') }}</th>
                         <th scope="col" class="whitespace-nowrap px-4 py-3 font-medium">{{ __('E-mailadres') }}</th>

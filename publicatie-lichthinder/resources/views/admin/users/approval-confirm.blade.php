@@ -1,6 +1,6 @@
 <x-layouts::app :title="__('Goedkeuring bevestigen')">
     <div class="mx-auto w-full max-w-2xl p-4 sm:p-6">
-        <div class="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+        <div class="nsvv-panel rounded-xl p-6 sm:p-8">
             <flux:heading size="xl">
                 {{ $status === \App\Models\User::APPROVAL_APPROVED ? __('Account goedkeuren') : __('Account afkeuren') }}
             </flux:heading>

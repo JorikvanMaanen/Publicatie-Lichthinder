@@ -107,7 +107,7 @@
             </div>
 
             <div class="flex items-center justify-end sm:col-span-12">
-                <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">
+                <flux:button type="submit" variant="primary" class="auth-primary-button w-full" data-test="register-user-button">
                     {{ __('Volgende stap') }}
                 </flux:button>
             </div>
