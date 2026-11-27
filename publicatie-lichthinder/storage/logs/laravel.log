@@ -4853,3 +4853,23 @@ Content-Transfer-Encoding: quoted-printable
 </body>
 </html>
   
+[2026-11-27 11:03:22] local.ERROR: Maximum execution time of 30 seconds exceeded {"exception":"[object] (Symfony\\Component\\ErrorHandler\\Error\\FatalError(code: 0): Maximum execution time of 30 seconds exceeded at C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/laravel/framework/src/Illuminate/View/AnonymousComponent.php:5)
+[stacktrace]
+#0 {main}
+"} 
+[2026-11-27 11:15:50] local.ERROR: The "--columns" option does not exist. {"exception":"[object] (Symfony\\Component\\Console\\Exception\\RuntimeException(code: 0): The \"--columns\" option does not exist. at C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Input/ArgvInput.php:226)
+[stacktrace]
+#0 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Input/ArgvInput.php(153): Symfony/Component/Console/Input/ArgvInput->addLongOption()
+#1 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Input/ArgvInput.php(88): Symfony/Component/Console/Input/ArgvInput->parseLongOption()
+#2 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Input/ArgvInput.php(77): Symfony/Component/Console/Input/ArgvInput->parseToken()
+#3 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Input/Input.php(53): Symfony/Component/Console/Input/ArgvInput->parse()
+#4 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Command/Command.php(295): Symfony/Component/Console/Input/Input->bind()
+#5 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/laravel/framework/src/Illuminate/Console/Command.php(261): Symfony/Component/Console/Command/Command->run()
+#6 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Application.php(1117): Illuminate/Console/Command->run()
+#7 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Application.php(356): Symfony/Component/Console/Application->doRunCommand()
+#8 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/symfony/console/Application.php(195): Symfony/Component/Console/Application->doRun()
+#9 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(198): Symfony/Component/Console/Application->run()
+#10 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/vendor/laravel/framework/src/Illuminate/Foundation/Application.php(1242): Illuminate/Foundation/Console/Kernel->handle()
+#11 C:/Documents/GitHub/Publicatie-Lichthinder/publicatie-lichthinder/artisan(16): Illuminate/Foundation/Application->handleCommand()
+#12 {main}
+"} 

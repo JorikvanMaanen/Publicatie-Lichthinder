@@ -131,17 +131,149 @@ class PdfUploadTest extends TestCase
             ->assertSee('data-pdf-cover="'.route('pdfs.file', $pdfDocument).'"', false);
     }
 
+    public function test_approved_admin_can_edit_pdf_details_without_replacing_the_file(): void
+    {
+        Storage::fake('local');
+        $admin = $this->approvedAdmin();
+        $this->actingAs($admin);
+
+        Storage::disk('local')->put('pdfs/original.pdf', '%PDF-1.4 original');
+        Storage::disk('local')->put('pdf-thumbnails/original.png', 'original thumbnail');
+        $pdfDocument = PdfDocument::query()->create([
+            'name' => 'Oude naam',
+            'path' => 'pdfs/original.pdf',
+            'thumbnail_path' => 'pdf-thumbnails/original.png',
+            'page_names' => ['1' => 'Oude paginanaam'],
+        ]);
+
+        $this->get(route('pdfs.edit', $pdfDocument))
+            ->assertOk()
+            ->assertSee('value="Oude naam"', false)
+            ->assertSee(route('pdfs.file', $pdfDocument))
+            ->assertSee('data-initial-page-names="{&quot;1&quot;:&quot;Oude paginanaam&quot;}"', false);
+
+        $this->put(route('pdfs.update', $pdfDocument), [
+            'name' => 'Nieuwe naam',
+            'page_names' => ['1' => 'Aangepaste paginanaam'],
+        ])->assertRedirect(route('home'));
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('role="status"', false)
+            ->assertSee('bg-green-50', false)
+            ->assertSee('PDF bijgewerkt.');
+
+        $pdfDocument->refresh();
+        $this->assertSame('Nieuwe naam', $pdfDocument->name);
+        $this->assertSame('pdfs/original.pdf', $pdfDocument->path);
+        $this->assertSame('pdf-thumbnails/original.png', $pdfDocument->thumbnail_path);
+        $this->assertSame(['1' => 'Aangepaste paginanaam'], $pdfDocument->page_names);
+        Storage::disk('local')->assertExists($pdfDocument->path);
+        Storage::disk('local')->assertExists($pdfDocument->thumbnail_path);
+    }
+
+    public function test_approved_admin_can_replace_a_pdf_and_its_cover(): void
+    {
+        Storage::fake('local');
+        $admin = $this->approvedAdmin();
+        $this->actingAs($admin);
+
+        Storage::disk('local')->put('pdfs/original.pdf', '%PDF-1.4 original');
+        Storage::disk('local')->put('pdf-thumbnails/original.png', 'original thumbnail');
+        $pdfDocument = PdfDocument::query()->create([
+            'name' => 'Lichtplan',
+            'path' => 'pdfs/original.pdf',
+            'thumbnail_path' => 'pdf-thumbnails/original.png',
+            'page_names' => ['1' => 'Voorwoord'],
+        ]);
+
+        $this->put(route('pdfs.update', $pdfDocument), [
+            'name' => 'Bijgewerkt lichtplan',
+            'pdf' => UploadedFile::fake()->createWithContent('nieuw.pdf', '%PDF-1.4 replacement'),
+            'cover' => $this->fakePngThumbnail(),
+            'page_names' => ['1' => 'Inleiding'],
+        ])->assertRedirect(route('home'));
+
+        $pdfDocument->refresh();
+        $this->assertSame('Bijgewerkt lichtplan', $pdfDocument->name);
+        $this->assertNotSame('pdfs/original.pdf', $pdfDocument->path);
+        $this->assertNotSame('pdf-thumbnails/original.png', $pdfDocument->thumbnail_path);
+        $this->assertSame(['1' => 'Inleiding'], $pdfDocument->page_names);
+        Storage::disk('local')->assertMissing('pdfs/original.pdf');
+        Storage::disk('local')->assertMissing('pdf-thumbnails/original.png');
+        Storage::disk('local')->assertExists($pdfDocument->path);
+        Storage::disk('local')->assertExists($pdfDocument->thumbnail_path);
+    }
+
+    public function test_approved_admin_can_remove_a_cover_without_removing_the_pdf(): void
+    {
+        Storage::fake('local');
+        $admin = $this->approvedAdmin();
+        $this->actingAs($admin);
+
+        Storage::disk('local')->put('pdfs/document.pdf', '%PDF-1.4 document');
+        Storage::disk('local')->put('pdf-thumbnails/cover.png', 'cover');
+        $pdfDocument = PdfDocument::query()->create([
+            'name' => 'Document met voorpagina',
+            'path' => 'pdfs/document.pdf',
+            'thumbnail_path' => 'pdf-thumbnails/cover.png',
+        ]);
+
+        $this->get(route('pdfs.edit', $pdfDocument))
+            ->assertOk()
+            ->assertSee('Voorpagina verwijderen')
+            ->assertSee('Document verwijderen');
+
+        $this->delete(route('pdfs.thumbnail.destroy', $pdfDocument))
+            ->assertRedirect(route('pdfs.edit', $pdfDocument));
+
+        $this->get(route('pdfs.edit', $pdfDocument))
+            ->assertOk()
+            ->assertSee('role="status"', false)
+            ->assertSee('bg-green-50', false)
+            ->assertSee('Voorpagina verwijderd.');
+
+        $this->assertNull($pdfDocument->fresh()->thumbnail_path);
+        $this->assertDatabaseHas('pdf_documents', ['id' => $pdfDocument->id]);
+        Storage::disk('local')->assertMissing('pdf-thumbnails/cover.png');
+        Storage::disk('local')->assertExists('pdfs/document.pdf');
+    }
+
+    public function test_approved_admin_can_delete_a_pdf_and_its_stored_files(): void
+    {
+        Storage::fake('local');
+        $admin = $this->approvedAdmin();
+        $this->actingAs($admin);
+
+        Storage::disk('local')->put('pdfs/document.pdf', '%PDF-1.4 document');
+        Storage::disk('local')->put('pdf-thumbnails/cover.png', 'cover');
+        $pdfDocument = PdfDocument::query()->create([
+            'name' => 'Te verwijderen document',
+            'path' => 'pdfs/document.pdf',
+            'thumbnail_path' => 'pdf-thumbnails/cover.png',
+        ]);
+
+        $this->delete(route('pdfs.destroy', $pdfDocument))
+            ->assertRedirect(route('home'));
+
+        $this->assertDatabaseMissing('pdf_documents', ['id' => $pdfDocument->id]);
+        Storage::disk('local')->assertMissing('pdfs/document.pdf');
+        Storage::disk('local')->assertMissing('pdf-thumbnails/cover.png');
+    }
+
     public function test_upload_rejects_files_that_are_not_pdfs(): void
     {
         Storage::fake('local');
         $user = $this->approvedAdmin();
         $this->actingAs($user);
 
-        $this->from(route('add-pdf'))->post(route('pdfs.store'), [
+        $this->followingRedirects()->from(route('add-pdf'))->post(route('pdfs.store'), [
             'name' => 'Geen PDF',
             'pdf' => UploadedFile::fake()->create('document.txt', 10, 'text/plain'),
             'thumbnail' => $this->fakePngThumbnail(),
-        ])->assertSessionHasErrors('pdf');
+        ])->assertOk()
+            ->assertSee('role="alert"', false)
+            ->assertSee('bg-red-50', false);
 
         $this->assertDatabaseCount('pdf_documents', 0);
     }
@@ -151,15 +283,23 @@ class PdfUploadTest extends TestCase
         $user = User::factory()->create();
         $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
         $this->actingAs($user);
+        $pdfDocument = PdfDocument::query()->create([
+            'name' => 'Bestaand document',
+            'path' => 'pdfs/bestaand.pdf',
+        ]);
 
         $this->get(route('home'))
             ->assertOk()
             ->assertDontSee('PDF toevoegen')
+            ->assertDontSee('Bewerken')
             ->assertDontSee(route('add-pdf'));
 
         $this->get(route('add-pdf'))->assertForbidden();
         $this->post(route('pdfs.store'))->assertForbidden();
-        $this->assertDatabaseCount('pdf_documents', 0);
+        $this->get(route('pdfs.edit', $pdfDocument))->assertForbidden();
+        $this->put(route('pdfs.update', $pdfDocument))->assertForbidden();
+        $this->delete(route('pdfs.thumbnail.destroy', $pdfDocument))->assertForbidden();
+        $this->delete(route('pdfs.destroy', $pdfDocument))->assertForbidden();
     }
 
     public function test_home_renders_the_first_page_for_documents_without_a_saved_thumbnail(): void
