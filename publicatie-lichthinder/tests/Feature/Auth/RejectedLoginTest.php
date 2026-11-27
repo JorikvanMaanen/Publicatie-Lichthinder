@@ -15,7 +15,7 @@ class RejectedLoginTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('Welkom bij de Lichtdatabank')
-            ->assertSee('Log in om de lichthinderrichtlijn en beschikbare documenten te bekijken.')
+            ->assertSee('Log in om de beschikbare documenten te bekijken.')
             ->assertSee('Nog geen account?')
             ->assertDontSee('Welcome to the Lichtdatabank');
     }

@@ -40,7 +40,7 @@ class UsageAnalyticsController extends Controller
 
         $dailyStatistics = DB::table('daily_usage_statistics')
             ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
-            ->get(['date', 'usage_count']);
+            ->get(['date', 'login_count']);
 
         $buckets = [];
         $cursor = $groupByMonth ? $start->startOfMonth() : $start;
@@ -50,7 +50,7 @@ class UsageAnalyticsController extends Controller
             $key = $groupByMonth ? $cursor->format('Y-m') : $cursor->toDateString();
             $buckets[$key] = [
                 'label' => $groupByMonth ? $cursor->format('m/Y') : $cursor->format('d/m'),
-                'usage' => 0,
+                'logins' => 0,
             ];
             $cursor = $groupByMonth ? $cursor->addMonth() : $cursor->addDay();
         }
@@ -60,19 +60,19 @@ class UsageAnalyticsController extends Controller
             $key = $groupByMonth ? $date->format('Y-m') : $date->toDateString();
 
             if (isset($buckets[$key])) {
-                $buckets[$key]['usage'] += (int) $row->usage_count;
+                $buckets[$key]['logins'] += (int) $row->login_count;
             }
         }
 
-        $totalUsage = array_sum(array_column($buckets, 'usage'));
-        $maxRecordedValue = max(0, ...array_column($buckets, 'usage'));
+        $totalLogins = array_sum(array_column($buckets, 'logins'));
+        $maxRecordedValue = max(0, ...array_column($buckets, 'logins'));
         $maxValue = max(4, (int) (ceil($maxRecordedValue / 4) * 4));
 
         $chartWidth = 900;
         $chartHeight = 360;
         $plotLeft = 64;
         $plotRight = 884;
-        $plotTop = 24;
+        $plotTop = 60;
         $plotBottom = 300;
         $plotWidth = $plotRight - $plotLeft;
         $plotHeight = $plotBottom - $plotTop;
@@ -85,7 +85,7 @@ class UsageAnalyticsController extends Controller
                 : $plotLeft + $index * $plotWidth / ($bucketCount - 1);
             $points[] = [
                 'x' => $x,
-                'usage_y' => $plotBottom - $bucket['usage'] / $maxValue * $plotHeight,
+                'login_y' => $plotBottom - $bucket['logins'] / $maxValue * $plotHeight,
                 ...$bucket,
             ];
         }
@@ -112,7 +112,7 @@ class UsageAnalyticsController extends Controller
             'points' => $points,
             'labelIndexes' => $labelIndexes,
             'maxValue' => $maxValue,
-            'totalUsage' => $totalUsage,
+            'totalLogins' => $totalLogins,
             'chartWidth' => $chartWidth,
             'chartHeight' => $chartHeight,
             'plotLeft' => $plotLeft,
@@ -120,7 +120,7 @@ class UsageAnalyticsController extends Controller
             'plotTop' => $plotTop,
             'plotBottom' => $plotBottom,
             'plotHeight' => $plotHeight,
-            'usageLine' => collect($points)->map(fn (array $point): string => $point['x'].','.$point['usage_y'])->implode(' '),
+            'usageLine' => collect($points)->map(fn (array $point): string => $point['x'].','.$point['login_y'])->implode(' '),
         ]);
     }
 }

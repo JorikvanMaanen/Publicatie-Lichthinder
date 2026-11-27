@@ -50,18 +50,6 @@ Route::middleware(['auth', 'approved', 'track-usage'])->group(function () {
     Route::get('pdfs/{pdfDocument}', [PdfController::class, 'show'])->name('pdfs.show');
     Route::get('pdfs/{pdfDocument}/file', [PdfController::class, 'file'])->name('pdfs.file');
     Route::get('pdfs/{pdfDocument}/thumbnail', [PdfController::class, 'thumbnail'])->name('pdfs.thumbnail');
-    Route::view('vieuw/richtlijn', 'richtlijn')->name('richtlijn');
-    Route::get('vieuw/richtlijn/pdf', function () {
-        $path = storage_path('pdf/richtlijn.pdf');
-
-        abort_unless(is_file($path), 404);
-
-        $response = response()->file($path, ['Content-Type' => 'application/pdf']);
-        $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-
-        return $response;
-    })->name('richtlijn.pdf');
     Route::view('admin/users', 'admin.users')
         ->middleware('can:manage-users')
         ->name('admin.users');

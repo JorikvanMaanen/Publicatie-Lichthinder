@@ -26,13 +26,13 @@
     <div class="relative min-h-0 w-full flex-1 overflow-hidden bg-white">
         @if ($searchable)
             <div class="absolute inset-x-0 top-0 z-20 flex items-center gap-2 border-b border-zinc-300 bg-white p-3">
-                <label for="pdf-search" class="sr-only">{{ __('Zoek in de richtlijn') }}</label>
+                <label for="pdf-search" class="sr-only">{{ __('Zoek in dit document') }}</label>
                 <input
                     id="pdf-search"
                     data-pdf-search
                     type="search"
-                    placeholder="{{ __('Zoek in de richtlijn') }}"
-                    aria-label="{{ __('Zoek in de richtlijn') }}"
+                    placeholder="{{ __('Zoek in dit document') }}"
+                    aria-label="{{ __('Zoek in dit document') }}"
                     class="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 >
                 <p data-pdf-search-status aria-live="polite" class="min-w-20 text-center text-sm text-zinc-600"></p>
