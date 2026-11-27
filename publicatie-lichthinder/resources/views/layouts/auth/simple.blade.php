@@ -4,13 +4,21 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-white antialiased">
-        <div class="bg-background flex min-h-svh flex-col items-center justify-center gap-8 p-6 md:p-10">
-            <div class="flex w-full max-w-sm flex-col gap-6">
+        <div class="bg-background flex min-h-svh flex-col items-center justify-center {{ request()->routeIs('login', 'register') ? 'gap-4' : 'gap-8' }} p-6 md:p-10">
+            <div class="flex w-full max-w-sm flex-col ">
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-3 font-medium" wire:navigate>
-                    <span class="flex h-16 w-16 items-center justify-center rounded-md">
-                        <x-app-logo-icon class="size-16 fill-current text-black" />
+                    <span class="{{ request()->routeIs('login', 'register') ? 'flex h-56 w-56 items-center justify-center rounded-md' : 'flex h-16 w-16 items-center justify-center rounded-md' }}">
+                        @if (request()->routeIs('login', 'register'))
+                            <img
+                                src="{{ asset('images/Lichtdatabank_Logo_Poweredby.png') }}"
+                                alt="{{ config('app.name', 'Logo') }}"
+                                class="size-56 object-contain"
+                            >
+                        @else
+                            <x-app-logo-icon class="size-16 fill-current text-black" />
+                        @endif
                     </span>
-                    <span class="sr-only">{{ config('app.name', 'Laravel') }}</span>
+                    <span class="sr-only">{{ config('app.name', 'Lichtdatabank') }}</span>
                 </a>
                 <div class="flex flex-col gap-6">
                     {{ $slot }}

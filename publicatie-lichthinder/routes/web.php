@@ -42,6 +42,10 @@ Route::middleware(['auth', 'approved', 'track-usage'])->group(function () {
     Route::middleware('can:manage-users')->group(function () {
         Route::get('add-pdf', [PdfController::class, 'create'])->name('add-pdf');
         Route::post('pdfs', [PdfController::class, 'store'])->name('pdfs.store');
+        Route::get('pdfs/{pdfDocument}/edit', [PdfController::class, 'edit'])->name('pdfs.edit');
+        Route::put('pdfs/{pdfDocument}', [PdfController::class, 'update'])->name('pdfs.update');
+        Route::delete('pdfs/{pdfDocument}/thumbnail', [PdfController::class, 'removeThumbnail'])->name('pdfs.thumbnail.destroy');
+        Route::delete('pdfs/{pdfDocument}', [PdfController::class, 'destroy'])->name('pdfs.destroy');
     });
     Route::get('pdfs/{pdfDocument}', [PdfController::class, 'show'])->name('pdfs.show');
     Route::get('pdfs/{pdfDocument}/file', [PdfController::class, 'file'])->name('pdfs.file');

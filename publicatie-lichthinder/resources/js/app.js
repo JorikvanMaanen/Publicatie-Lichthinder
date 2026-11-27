@@ -201,6 +201,7 @@ const initializePdfUpload = () => {
     const pageNamesContainer = form.querySelector('[data-page-names-container]');
     const pageNamesList = pageNamesContainer.querySelector('[data-page-names]');
     const savedPageNames = JSON.parse(pageNamesContainer.dataset.initialPageNames || '{}');
+    const existingPdfUrl = pageNamesContainer.dataset.existingPdfUrl;
     let initialPageNames = savedPageNames && typeof savedPageNames === 'object' ? savedPageNames : {};
     let pdfProcessingPromise = Promise.resolve(false);
     let selectedFile = null;
@@ -229,6 +230,37 @@ const initializePdfUpload = () => {
             pageNamesList.append(field);
         }
     };
+
+    if (existingPdfUrl) {
+        status.textContent = status.dataset.loadingMessage;
+        pdfProcessingPromise = Promise.all([
+            import('pdfjs-dist'),
+            import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+        ]).then(async ([pdfjs, worker]) => {
+            pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+            const loadingTask = pdfjs.getDocument({ url: existingPdfUrl });
+            const pdf = await loadingTask.promise;
+
+            try {
+                if (!selectedFile) {
+                    renderPageNames(pdf.numPages, initialPageNames);
+                    initialPageNames = {};
+                    status.textContent = status.dataset.existingReadyMessage;
+                }
+
+                return true;
+            } finally {
+                await loadingTask.destroy();
+            }
+        }).catch((error) => {
+            console.warn('Could not read the existing PDF page names.', error);
+            if (!selectedFile) {
+                status.textContent = status.dataset.previewErrorMessage;
+            }
+
+            return false;
+        });
+    }
 
     pdfInput.addEventListener('change', () => {
         selectedFile = pdfInput.files[0] ?? null;
