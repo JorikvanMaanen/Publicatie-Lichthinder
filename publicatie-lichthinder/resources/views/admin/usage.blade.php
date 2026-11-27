@@ -2,7 +2,7 @@
     <main class="mx-auto w-full max-w-6xl p-4 sm:p-6">
         <div class="mb-6">
             <flux:heading size="xl">{{ __('App-gebruik') }}</flux:heading>
-            <flux:subheading>{{ __('Bekijk gebruikssessies. Een sessie telt één keer, ook bij verversen.') }}</flux:subheading>
+            <flux:subheading>{{ __('Bekijk het aantal geslaagde logins per dag. Iedere login telt mee.') }}</flux:subheading>
         </div>
 
         <section class="nsvv-panel-soft mb-6 rounded-xl p-4 sm:p-5" aria-labelledby="usage-period-heading">
@@ -55,14 +55,14 @@
 
         <section aria-label="{{ __('Totalen voor :period', ['period' => $periodLabel]) }}">
             <article class="nsvv-panel rounded-xl p-5">
-                <p class="text-sm font-medium text-zinc-600">{{ __('Gebruikssessies') }}</p>
-                <p class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900">{{ number_format($totalUsage) }}</p>
+                <p class="text-sm font-medium text-zinc-600">{{ __('Geslaagde logins') }}</p>
+                <p class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900">{{ number_format($totalLogins) }}</p>
             </article>
         </section>
 
         <section class="nsvv-panel mt-6 rounded-xl p-4 sm:p-6">
             <div class="mb-5">
-                <h2 class="text-lg font-semibold text-zinc-900">{{ __('Gebruik per periode') }}</h2>
+                <h2 class="text-lg font-semibold text-zinc-900">{{ __('Logins per periode') }}</h2>
                 <p class="text-sm text-zinc-500">{{ $periodLabel }}</p>
             </div>
 
@@ -71,7 +71,7 @@
                     class="min-w-[700px] w-full"
                     viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}"
                     role="img"
-                    aria-label="{{ __('Grafiek met gebruikssessies: :usage sessies', ['usage' => $totalUsage]) }}"
+                    aria-label="{{ __('Grafiek met :count geslaagde logins', ['count' => $totalLogins]) }}"
                 >
                     @for ($tick = 0; $tick <= 4; $tick++)
                         @php
@@ -86,7 +86,51 @@
                         <polyline points="{{ $usageLine }}" fill="none" stroke="#91b9d2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
 
                         @foreach ($points as $point)
-                            <circle cx="{{ $point['x'] }}" cy="{{ $point['usage_y'] }}" r="3.5" fill="#1d2a44" />
+                            @php
+                                $tooltipY = max(8, $point['login_y'] - 50);
+                            @endphp
+                            <g class="group">
+                                <circle
+                                    cx="{{ $point['x'] }}"
+                                    cy="{{ $point['login_y'] }}"
+                                    r="6"
+                                    fill="#1d2a44"
+                                />
+                                <g class="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100">
+                                    <rect
+                                        x="{{ $point['x'] - 28 }}"
+                                        y="{{ $tooltipY }}"
+                                        width="56"
+                                        height="40"
+                                        rx="7"
+                                        fill="#fff"
+                                        stroke="#d4d4d8"
+                                    />
+                                    <path
+                                        d="M {{ $point['x'] - 7 }} {{ $tooltipY + 39 }} L {{ $point['x'] }} {{ $tooltipY + 47 }} L {{ $point['x'] + 7 }} {{ $tooltipY + 39 }} Z"
+                                        fill="#fff"
+                                        stroke="#d4d4d8"
+                                        stroke-linejoin="round"
+                                    />
+                                    <line
+                                        x1="{{ $point['x'] - 6 }}"
+                                        y1="{{ $tooltipY + 40 }}"
+                                        x2="{{ $point['x'] + 6 }}"
+                                        y2="{{ $tooltipY + 40 }}"
+                                        stroke="#fff"
+                                        stroke-width="3"
+                                    />
+                                    <text
+                                        x="{{ $point['x'] }}"
+                                        y="{{ $tooltipY + 26 }}"
+                                        text-anchor="middle"
+                                        fill="#18181b"
+                                        font-size="16"
+                                        font-weight="600"
+                                        style="user-select: none"
+                                    >{{ number_format($point['logins']) }}</text>
+                                </g>
+                            </g>
                         @endforeach
 
                         @foreach ($labelIndexes as $index)

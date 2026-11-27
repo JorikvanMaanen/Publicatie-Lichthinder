@@ -13,23 +13,17 @@ class PdfUploadTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_richtlijn_disables_pdf_context_menu_and_new_tab_fallback(): void
+    public function test_hardcoded_richtlijn_routes_are_removed(): void
     {
         $user = User::factory()->create();
         $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
         $this->actingAs($user);
 
-        $this->get(route('richtlijn'))
+        $this->get(route('home'))
             ->assertOk()
-            ->assertSee(route('richtlijn.pdf'))
-            ->assertSee('data-pdf-viewer', false)
-            ->assertSee('data-restrict-pdf-interaction', false)
-            ->assertDontSee('data-pdf-fallback', false)
-            ->assertSee('data-page-label="Pagina __page__"', false);
-
-        $this->get(route('richtlijn.pdf'))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
+            ->assertDontSee('Lichthinder richtlijn');
+        $this->get('/vieuw/richtlijn')->assertNotFound();
+        $this->get('/vieuw/richtlijn/pdf')->assertNotFound();
     }
 
     public function test_approved_admin_can_upload_a_pdf_and_open_it_from_home(): void
@@ -67,6 +61,8 @@ class PdfUploadTest extends TestCase
             ->assertSee('data-restrict-pdf-interaction', false)
             ->assertDontSee('data-pdf-fallback', false)
             ->assertSee('data-pdf-pages', false)
+            ->assertSee('data-pdf-search', false)
+            ->assertSee('Zoek in dit document')
             ->assertSee('bg-white', false)
             ->assertSee($user->name);
 

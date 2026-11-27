@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-6">
         <x-auth-header
             :title="__('Welcome to the Lichtdatabank')"
-            :description="__('Log in to view the light pollution guideline and available documents.')"
+            :description="__('Log in to view available documents.')"
         />
 
         @if (session('login_rejection'))

@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\UsageTracker;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Event::listen(Login::class, function (Login $event): void {
+            app(UsageTracker::class)->recordLogin();
+        });
         RateLimiter::for('outbound-mail', fn (): Limit => Limit::perSecond(1)->by('outbound-mail'));
     }
 

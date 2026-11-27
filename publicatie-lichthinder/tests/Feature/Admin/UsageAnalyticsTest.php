@@ -22,6 +22,7 @@ class UsageAnalyticsTest extends TestCase
         DB::table('daily_usage_statistics')->insert([
             'date' => now()->toDateString(),
             'usage_count' => 9,
+            'login_count' => 5,
         ]);
 
         $this->actingAs($admin)
@@ -31,7 +32,13 @@ class UsageAnalyticsTest extends TestCase
             ->assertSee(__('Deze week'))
             ->assertDontSee(__('Dit jaar'))
             ->assertDontSee(__('Afgelopen 2 jaar'))
-            ->assertSee('9')
+            ->assertSee('5')
+            ->assertSee('font-size="16"', false)
+            ->assertSee('width="56"', false)
+            ->assertSee('group-hover:opacity-100', false)
+            ->assertDontSee('tabindex="0"', false)
+            ->assertSee('fill="#fff"', false)
+            ->assertSee('stroke-linejoin="round"', false)
             ->assertDontSee(__('Aanmeldingen'))
             ->assertDontSee(__('Alleen totalen per dag worden bewaard.'))
             ->assertDontSee(__('Een bezoek telt per succesvolle paginaweergave'));
@@ -48,10 +55,12 @@ class UsageAnalyticsTest extends TestCase
             [
                 'date' => now()->subYears(5)->toDateString(),
                 'usage_count' => 3,
+                'login_count' => 2,
             ],
             [
                 'date' => now()->subYears(6)->toDateString(),
                 'usage_count' => 30,
+                'login_count' => 30,
             ],
         ]);
 
@@ -59,8 +68,8 @@ class UsageAnalyticsTest extends TestCase
             ->get(route('admin.usage', ['years' => 5]))
             ->assertOk()
             ->assertSee(__('Afgelopen :count jaar', ['count' => 5]))
-            ->assertSee(__('Grafiek met gebruikssessies: :usage sessies', [
-                'usage' => 3,
+            ->assertSee(__('Grafiek met :count geslaagde logins', [
+                'count' => 2,
             ]));
     }
 
@@ -75,10 +84,12 @@ class UsageAnalyticsTest extends TestCase
             [
                 'date' => now()->startOfMonth()->subDay()->toDateString(),
                 'usage_count' => 30,
+                'login_count' => 30,
             ],
             [
                 'date' => now()->startOfMonth()->toDateString(),
                 'usage_count' => 3,
+                'login_count' => 3,
             ],
         ]);
 
@@ -87,8 +98,8 @@ class UsageAnalyticsTest extends TestCase
             ->assertOk()
             ->assertSee(__('Deze maand'))
             ->assertDontSee(__('Afgelopen 30 dagen'))
-            ->assertSee(__('Grafiek met gebruikssessies: :usage sessies', [
-                'usage' => 3,
+            ->assertSee(__('Grafiek met :count geslaagde logins', [
+                'count' => 3,
             ]));
     }
 
@@ -115,10 +126,28 @@ class UsageAnalyticsTest extends TestCase
 
         $this->assertSame(now()->toDateString(), $statistics->date);
         $this->assertSame(1, $statistics->usage_count);
+        $this->assertSame(0, $statistics->login_count);
         $this->assertEqualsCanonicalizing(
-            ['date', 'usage_count'],
+            ['date', 'usage_count', 'login_count'],
             Schema::getColumnListing('daily_usage_statistics'),
         );
+    }
+
+    public function test_successful_login_increments_daily_login_count(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['approval_status' => User::APPROVAL_APPROVED])->save();
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('home'));
+
+        $this->assertDatabaseHas('daily_usage_statistics', [
+            'date' => now()->toDateString(),
+            'usage_count' => 0,
+            'login_count' => 1,
+        ]);
     }
 
     public function test_invalid_periods_are_rejected(): void
