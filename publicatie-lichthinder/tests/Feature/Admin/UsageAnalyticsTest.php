@@ -20,19 +20,34 @@ class UsageAnalyticsTest extends TestCase
             'approval_status' => User::APPROVAL_APPROVED,
         ])->save();
         DB::table('daily_usage_statistics')->insert([
-            'date' => now()->toDateString(),
-            'usage_count' => 9,
-            'login_count' => 5,
+            [
+                'date' => now()->subDays(7)->toDateString(),
+                'usage_count' => 30,
+                'login_count' => 30,
+            ],
+            [
+                'date' => now()->subDays(6)->toDateString(),
+                'usage_count' => 2,
+                'login_count' => 2,
+            ],
+            [
+                'date' => now()->toDateString(),
+                'usage_count' => 5,
+                'login_count' => 5,
+            ],
         ]);
 
         $this->actingAs($admin)
             ->get(route('admin.usage', ['period' => 'week']))
             ->assertOk()
             ->assertSee(__('App-gebruik'))
-            ->assertSee(__('Deze week'))
+            ->assertSee(__('Afgelopen 7 dagen'))
+            ->assertDontSee(__('Deze week'))
             ->assertDontSee(__('Dit jaar'))
             ->assertDontSee(__('Afgelopen 2 jaar'))
-            ->assertSee('5')
+            ->assertSee(__('Grafiek met :count geslaagde logins', [
+                'count' => 7,
+            ]))
             ->assertSee('font-size="16"', false)
             ->assertSee('width="56"', false)
             ->assertSee('group-hover:opacity-100', false)
@@ -73,7 +88,7 @@ class UsageAnalyticsTest extends TestCase
             ]));
     }
 
-    public function test_this_month_period_starts_on_the_first_day_of_the_current_month(): void
+    public function test_month_period_covers_the_past_thirty_days(): void
     {
         $admin = User::factory()->create();
         $admin->forceFill([
@@ -82,12 +97,12 @@ class UsageAnalyticsTest extends TestCase
         ])->save();
         DB::table('daily_usage_statistics')->insert([
             [
-                'date' => now()->startOfMonth()->subDay()->toDateString(),
+                'date' => now()->subDays(30)->toDateString(),
                 'usage_count' => 30,
                 'login_count' => 30,
             ],
             [
-                'date' => now()->startOfMonth()->toDateString(),
+                'date' => now()->subDays(29)->toDateString(),
                 'usage_count' => 3,
                 'login_count' => 3,
             ],
@@ -96,8 +111,8 @@ class UsageAnalyticsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.usage', ['period' => 'month']))
             ->assertOk()
-            ->assertSee(__('Deze maand'))
-            ->assertDontSee(__('Afgelopen 30 dagen'))
+            ->assertSee(__('Afgelopen 30 dagen'))
+            ->assertDontSee(__('Deze maand'))
             ->assertSee(__('Grafiek met :count geslaagde logins', [
                 'count' => 3,
             ]));

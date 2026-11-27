@@ -98,6 +98,7 @@
                     data-loading-message="{{ __('PDF wordt gecontroleerd en voorpagina wordt gemaakt...') }}"
                     data-ready-message="{{ __('PDF is klaar. Pagina’s een naam geven kan hieronder.') }}"
                     data-cover-ready-message="{{ __('PDF is klaar. Je eigen voorpagina wordt gebruikt.') }}"
+                    data-cover-resize-error-message="{{ __('De voorpagina kon niet automatisch worden verkleind. Kies een kleinere afbeelding.') }}"
                     data-existing-ready-message="{{ __('Bestaande PDF geladen. Je kunt de paginanamen aanpassen.') }}"
                     data-preview-error-message="{{ __('PDF is geselecteerd, maar automatisch pagina’s uitlezen is niet gelukt. Je kunt de PDF nog steeds uploaden; kies eventueel zelf een voorpagina.') }}"
                     aria-live="polite"

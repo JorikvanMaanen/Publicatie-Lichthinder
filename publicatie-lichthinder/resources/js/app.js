@@ -1,3 +1,74 @@
+const MAX_COVER_SIZE = 4.5 * 1024 * 1024;
+const MAX_COVER_DIMENSION = 2560;
+
+const resizeCoverImage = async (file) => {
+    const bitmap = await createImageBitmap(file);
+
+    try {
+        let width = Math.min(bitmap.width, MAX_COVER_DIMENSION);
+        let height = Math.min(bitmap.height, MAX_COVER_DIMENSION);
+        const dimensionScale = Math.min(width / bitmap.width, height / bitmap.height);
+
+        width = Math.max(1, Math.round(bitmap.width * dimensionScale));
+        height = Math.max(1, Math.round(bitmap.height * dimensionScale));
+
+        if (file.size <= MAX_COVER_SIZE && width === bitmap.width && height === bitmap.height) {
+            return file;
+        }
+
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+
+        if (!context) {
+            throw new Error('Canvas rendering is unavailable.');
+        }
+
+        let blob;
+
+        while (true) {
+            canvas.width = width;
+            canvas.height = height;
+            context.drawImage(bitmap, 0, 0, width, height);
+            blob = await new Promise((resolve, reject) => {
+                canvas.toBlob((result) => {
+                    if (result) {
+                        resolve(result);
+                    } else {
+                        reject(new Error('The cover image could not be encoded.'));
+                    }
+                }, file.type, 0.85);
+            });
+
+            if (blob.size <= MAX_COVER_SIZE) {
+                break;
+            }
+
+            if (width === 1 && height === 1) {
+                throw new Error('The cover image could not be reduced below the upload limit.');
+            }
+
+            const sizeScale = Math.min(0.8, Math.sqrt(MAX_COVER_SIZE / blob.size) * 0.9);
+            width = Math.max(1, Math.floor(width * sizeScale));
+            height = Math.max(1, Math.floor(height * sizeScale));
+        }
+
+        const type = blob.type || file.type;
+        const extension = {
+            'image/jpeg': 'jpg',
+            'image/png': 'png',
+            'image/webp': 'webp',
+        }[type] ?? 'png';
+
+        return new File(
+            [blob],
+            `${file.name.replace(/\.[^.]+$/, '')}.${extension}`,
+            { type, lastModified: file.lastModified },
+        );
+    } finally {
+        bitmap.close();
+    }
+};
+
 const addWatermarkToCanvas = (canvas, name, timeString) => {
     const context = canvas.getContext('2d');
 
@@ -314,8 +385,31 @@ const initializePdfUpload = () => {
     coverInput.addEventListener('change', async () => {
         if (coverInput.files.length > 0) {
             thumbnailInput.value = '';
+
+            const originalCover = coverInput.files[0];
+
+            try {
+                const resizedCover = await resizeCoverImage(originalCover);
+
+                if (coverInput.files[0] !== originalCover) {
+                    return;
+                }
+
+                if (resizedCover !== originalCover) {
+                    const transfer = new DataTransfer();
+                    transfer.items.add(resizedCover);
+                    coverInput.files = transfer.files;
+                }
+            } catch (error) {
+                console.warn('Could not resize the selected cover image.', error);
+                status.textContent = status.dataset.coverResizeErrorMessage;
+                return;
+            }
+
             if (selectedFile && await pdfProcessingPromise) {
                 status.textContent = status.dataset.coverReadyMessage;
+            } else if (!selectedFile) {
+                status.textContent = status.dataset.emptyMessage;
             }
 
             return;

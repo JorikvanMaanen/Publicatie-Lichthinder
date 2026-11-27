@@ -14,8 +14,8 @@
             <nav aria-label="{{ __('Kies een periode') }}" class="flex flex-wrap gap-2">
                 @foreach ([
                     'all' => __('Alles'),
-                    'week' => __('Deze week'),
-                    'month' => __('Deze maand'),
+                    'week' => __('Afgelopen 7 dagen'),
+                    'month' => __('Afgelopen 30 dagen'),
                 ] as $option => $label)
                     <a
                         href="{{ route('admin.usage', ['period' => $option]) }}"
