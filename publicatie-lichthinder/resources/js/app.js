@@ -85,6 +85,106 @@ const inspectPdfFile = async (pdfFile, pdfjs, generateThumbnail) => {
     }
 };
 
+const createPdfSearchIndex = (items) => {
+    let text = '';
+    const positions = [];
+
+    items.forEach((item, itemIndex) => {
+        for (let sourceIndex = 0; sourceIndex < item.length;) {
+            const character = String.fromCodePoint(item.codePointAt(sourceIndex));
+
+            if (/\s/u.test(character)) {
+                if (text && !text.endsWith(' ')) {
+                    text += ' ';
+                    positions.push(null);
+                }
+            } else {
+                const normalizedCharacter = character.toLowerCase();
+                text += normalizedCharacter;
+                for (let index = 0; index < normalizedCharacter.length; index++) {
+                    positions.push({ itemIndex, sourceIndex, sourceLength: character.length });
+                }
+            }
+
+            sourceIndex += character.length;
+        }
+
+        if (itemIndex < items.length - 1 && text && !text.endsWith(' ')) {
+            text += ' ';
+            positions.push(null);
+        }
+    });
+
+    return { text: text.trim(), positions };
+};
+
+const highlightPdfText = (pageData, query) => {
+    const { text, positions } = createPdfSearchIndex(pageData.searchItems);
+    const sourceIndexesByItem = new Map();
+    let searchIndex = 0;
+
+    while (query && searchIndex < text.length) {
+        const matchStart = text.indexOf(query, searchIndex);
+
+        if (matchStart === -1) {
+            break;
+        }
+
+        for (let index = matchStart; index < matchStart + query.length; index++) {
+            const position = positions[index];
+
+            if (!position) {
+                continue;
+            }
+
+            if (!sourceIndexesByItem.has(position.itemIndex)) {
+                sourceIndexesByItem.set(position.itemIndex, new Set());
+            }
+
+            for (let offset = 0; offset < position.sourceLength; offset++) {
+                sourceIndexesByItem.get(position.itemIndex).add(position.sourceIndex + offset);
+            }
+        }
+
+        searchIndex = matchStart + query.length;
+    }
+
+    pageData.textDivs.forEach((textDiv, itemIndex) => {
+        const originalText = pageData.searchItems[itemIndex];
+        const sourceIndexes = [...(sourceIndexesByItem.get(itemIndex) || [])].sort((a, b) => a - b);
+        const fragment = document.createDocumentFragment();
+        let textStart = 0;
+
+        sourceIndexes.forEach((sourceIndex, index) => {
+            if (index > 0 && sourceIndexes[index - 1] + 1 === sourceIndex) {
+                return;
+            }
+
+            if (sourceIndex > textStart) {
+                fragment.append(document.createTextNode(originalText.slice(textStart, sourceIndex)));
+            }
+
+            let rangeEnd = sourceIndex + 1;
+            while (index + 1 < sourceIndexes.length && sourceIndexes[index + 1] === rangeEnd) {
+                index++;
+                rangeEnd++;
+            }
+
+            const highlight = document.createElement('mark');
+            highlight.className = 'pdf-search-match';
+            highlight.textContent = originalText.slice(sourceIndex, rangeEnd);
+            fragment.append(highlight);
+            textStart = rangeEnd;
+        });
+
+        if (textStart < originalText.length) {
+            fragment.append(document.createTextNode(originalText.slice(textStart)));
+        }
+
+        textDiv.replaceChildren(fragment);
+    });
+};
+
 const initializePdfUpload = () => {
     const form = document.querySelector('[data-pdf-upload-form]');
 
@@ -227,6 +327,7 @@ const initializePdfUpload = () => {
 const renderPdfViewer = async (viewer, pdfjs) => {
     try {
         const pdfUrl = viewer.dataset.pdfUrl;
+        const searchEnabled = Boolean(viewer.parentElement.querySelector('[data-pdf-search]'));
 
         if (!pdfUrl) {
             throw new Error('The PDF URL is missing.');
@@ -253,7 +354,7 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             canvas.className = 'block h-auto max-w-full';
             pageContainer.append(canvas);
             fragment.append(pageContainer);
-            pages.push({ pageNumber, canvas });
+            pages.push({ pageNumber, pageContainer, canvas, text: '', searchItems: [], textDivs: [] });
 
             if (pageLinks) {
                 pageLink.href = `#pdf-page-${pageNumber}`;
@@ -267,8 +368,19 @@ const renderPdfViewer = async (viewer, pdfjs) => {
 
         viewer.insertBefore(fragment, errorMessage);
 
-        for (const { pageNumber, canvas } of pages) {
+        for (const pageData of pages) {
+            const { pageNumber, pageContainer, canvas } = pageData;
             const page = await pdf.getPage(pageNumber);
+            let textContent;
+
+            if (searchEnabled) {
+                textContent = await page.getTextContent();
+                pageData.searchItems = textContent.items
+                    .map((item) => ('str' in item ? item.str : ''))
+                    .filter(Boolean);
+                pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+            }
+
             const baseViewport = page.getViewport({ scale: 1 });
             const maxWidth = Math.min(viewer.clientWidth - 32, 1000);
             const scale = maxWidth / baseViewport.width;
@@ -289,8 +401,28 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             }).promise;
 
             addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
+
+            if (searchEnabled) {
+                const textLayerContainer = document.createElement('div');
+                const textLayerViewport = page.getViewport({ scale });
+                textLayerContainer.className = 'textLayer';
+                textLayerContainer.style.setProperty('--total-scale-factor', String(scale));
+                pageContainer.append(textLayerContainer);
+
+                const textLayer = new pdfjs.TextLayer({
+                    textContentSource: textContent,
+                    container: textLayerContainer,
+                    viewport: textLayerViewport,
+                });
+
+                await textLayer.render();
+                pageData.searchItems = textLayer.textContentItemsStr;
+                pageData.textDivs = textLayer.textDivs;
+                pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+            }
         }
 
+        initializePdfSearch(viewer, pages);
         viewer.querySelector('[data-pdf-fallback]')?.remove();
 
         const requestedPage = location.hash
@@ -304,6 +436,65 @@ const renderPdfViewer = async (viewer, pdfjs) => {
         console.error('Failed to render PDF.', error);
         viewer.querySelector('[data-pdf-error]')?.classList.remove('hidden');
     }
+};
+
+const initializePdfSearch = (viewer, pages) => {
+    const input = viewer.parentElement.querySelector('[data-pdf-search]');
+
+    if (!input) {
+        return;
+    }
+
+    const status = viewer.parentElement.querySelector('[data-pdf-search-status]');
+    const previousButton = viewer.parentElement.querySelector('[data-pdf-search-previous]');
+    const nextButton = viewer.parentElement.querySelector('[data-pdf-search-next]');
+    let matchingPages = [];
+    let currentResult = -1;
+
+    const showResult = (index) => {
+        currentResult = (index + matchingPages.length) % matchingPages.length;
+        const pageNumber = matchingPages[currentResult];
+        const page = document.getElementById(`pdf-page-${pageNumber}`);
+
+        viewer.querySelector('[data-pdf-search-highlight]')?.removeAttribute('data-pdf-search-highlight');
+
+        if (page) {
+            page.dataset.pdfSearchHighlight = 'true';
+            viewer.scrollTo({ top: page.offsetTop, behavior: 'smooth' });
+        }
+
+        status.textContent = `Pagina ${pageNumber} van ${pages.length} (${currentResult + 1}/${matchingPages.length})`;
+    };
+
+    const updateSearch = () => {
+        const query = input.value.trim().replace(/\s+/g, ' ').toLowerCase();
+        pages.forEach((page) => highlightPdfText(page, query));
+        matchingPages = query
+            ? pages.filter(({ text }) => text.toLowerCase().includes(query)).map(({ pageNumber }) => pageNumber)
+            : [];
+        currentResult = -1;
+        viewer.querySelector('[data-pdf-search-highlight]')?.removeAttribute('data-pdf-search-highlight');
+        previousButton.disabled = matchingPages.length === 0;
+        nextButton.disabled = matchingPages.length === 0;
+
+        if (matchingPages.length === 0) {
+            status.textContent = query ? 'Geen resultaten gevonden' : '';
+            return;
+        }
+
+        showResult(0);
+    };
+
+    input.addEventListener('input', updateSearch);
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && matchingPages.length > 0) {
+            event.preventDefault();
+            showResult(currentResult + 1);
+        }
+    });
+    previousButton.addEventListener('click', () => showResult(currentResult - 1));
+    nextButton.addEventListener('click', () => showResult(currentResult + 1));
+    updateSearch();
 };
 
 const initializePdfViewers = async () => {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountApprovalController;
+use App\Http\Controllers\Admin\UsageAnalyticsController;
 use App\Http\Controllers\Auth\RegistrationVerificationController;
 use App\Http\Controllers\PdfController;
 use Illuminate\Support\Facades\Route;
@@ -36,7 +37,7 @@ Route::middleware(['auth', 'can:manage-users', 'signed'])->group(function () {
         ->name('admin.users.approval.update');
 });
 
-Route::middleware(['auth', 'approved'])->group(function () {
+Route::middleware(['auth', 'approved', 'track-usage'])->group(function () {
     Route::get('home', [PdfController::class, 'home'])->name('home');
     Route::middleware('can:manage-users')->group(function () {
         Route::get('add-pdf', [PdfController::class, 'create'])->name('add-pdf');
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'approved'])->group(function () {
     Route::view('admin/users', 'admin.users')
         ->middleware('can:manage-users')
         ->name('admin.users');
+    Route::get('admin/usage', UsageAnalyticsController::class)
+        ->middleware('can:manage-users')
+        ->name('admin.usage');
 });
 
 require __DIR__.'/settings.php';

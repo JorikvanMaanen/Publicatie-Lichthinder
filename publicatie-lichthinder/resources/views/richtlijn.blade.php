@@ -3,5 +3,6 @@
         :title="__('Lichthinder richtlijn')"
         :pdf-url="route('richtlijn.pdf')"
         :restrict-pdf-interaction="true"
+        :searchable="true"
     />
 </x-layouts::app>

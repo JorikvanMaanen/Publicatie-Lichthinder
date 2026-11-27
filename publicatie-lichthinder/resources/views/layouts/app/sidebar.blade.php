@@ -24,6 +24,14 @@
                             >
                                 {{ __('Gebruikersbeheer') }}
                             </flux:sidebar.item>
+                            <flux:sidebar.item
+                                icon="chart-bar"
+                                :href="route('admin.usage')"
+                                :current="request()->routeIs('admin.usage')"
+                                wire:navigate
+                            >
+                                {{ __('App-gebruik') }}
+                            </flux:sidebar.item>
                         @endcan
                     </flux:sidebar.group>
                 </flux:sidebar.nav>
