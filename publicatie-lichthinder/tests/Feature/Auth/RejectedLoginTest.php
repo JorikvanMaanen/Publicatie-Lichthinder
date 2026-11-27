@@ -10,6 +10,16 @@ class RejectedLoginTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_login_page_has_the_dutch_welcome_text(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Welkom bij de Lichtdatabank')
+            ->assertSee('Log in om de lichthinderrichtlijn en beschikbare documenten te bekijken.')
+            ->assertSee('Nog geen account?')
+            ->assertDontSee('Welcome to the Lichtdatabank');
+    }
+
     public function test_rejected_user_is_told_their_account_was_rejected_when_logging_in(): void
     {
         $user = User::factory()->create();

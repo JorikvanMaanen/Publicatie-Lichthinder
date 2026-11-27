@@ -34,6 +34,8 @@ class RegistrationTest extends TestCase
 
         $response->assertOk()
             ->assertSeeText('Volgende stap')
+            ->assertSee(asset('images/Lichtdatabank_Logo_Poweredby.png'))
+            ->assertSee('class="size-56 object-contain"', false)
             ->assertSee('name="company"', false)
             ->assertSee('name="phone"', false)
             ->assertSee('required', false);

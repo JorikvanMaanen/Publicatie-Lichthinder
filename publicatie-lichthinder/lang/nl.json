@@ -7,6 +7,7 @@
     "Create an account": "Account aanmaken",
     "Current password": "Huidig wachtwoord",
     "Documentation": "Documentatie",
+    "Don't have an account?": "Nog geen account?",
     "Email": "E-mailadres",
     "Email address": "E-mailadres",
     "Email password reset link": "E-mail met herstellink versturen",
@@ -18,9 +19,9 @@
     "Forgot your password?": "Wachtwoord vergeten?",
     "Full name": "Volledige naam",
     "First name": "Voornaam",
-    "Home": "Home",
+    "Home": "Startpagina",
     "Log in": "Inloggen",
-    "Log in to your account": "Inloggen op je account",
+    "Log in to view the light pollution guideline and available documents.": "Log in om de lichthinderrichtlijn en beschikbare documenten te bekijken.",
     "Log out": "Uitloggen",
     "Manage your profile and account settings": "Beheer je profiel- en accountinstellingen",
     "Name": "Naam",
@@ -77,5 +78,6 @@
     "The provided password does not match your current password.": "Het opgegeven wachtwoord komt niet overeen met je huidige wachtwoord.",
     "The provided password was incorrect.": "Het opgegeven wachtwoord is onjuist.",
     "These credentials do not match our records.": "Deze inloggegevens komen niet overeen met onze gegevens.",
-    "Too many login attempts. Please try again in :seconds seconds.": "Je hebt te vaak geprobeerd in te loggen. Probeer het over :seconds seconden opnieuw."
+    "Too many login attempts. Please try again in :seconds seconds.": "Je hebt te vaak geprobeerd in te loggen. Probeer het over :seconds seconden opnieuw.",
+    "Welcome to the Lichtdatabank": "Welkom bij de Lichtdatabank"
 }
