@@ -3,7 +3,7 @@
         'name' => 'laravel/livewire-starter-kit',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'b7a6cf0553c24ff02662c0b05369b2a7daa704ff',
+        'reference' => '86ee2f725b71e668cfc19135046123c188968498',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -505,7 +505,7 @@
         'laravel/livewire-starter-kit' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'b7a6cf0553c24ff02662c0b05369b2a7daa704ff',
+            'reference' => '86ee2f725b71e668cfc19135046123c188968498',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
