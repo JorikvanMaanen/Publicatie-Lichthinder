@@ -33,12 +33,10 @@ class PdfController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'pdf' => ['required', 'file', 'mimes:pdf'],
-            'page_names' => ['nullable', 'array'],
-            'page_names.*' => ['nullable', 'string', 'max:255'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
         ], [
-            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. Controleer of PHP of de webserver een uploadlimiet oplegt.',
+            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
         ]);
@@ -55,7 +53,6 @@ class PdfController extends Controller
             'name' => $validated['name'],
             'path' => $path,
             'thumbnail_path' => $thumbnailPath,
-            'page_names' => $validated['page_names'] ?? [],
         ]);
 
         return redirect()->route('home')->with('status', 'PDF toegevoegd.');
@@ -66,12 +63,10 @@ class PdfController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'pdf' => ['nullable', 'file', 'mimes:pdf'],
-            'page_names' => ['nullable', 'array'],
-            'page_names.*' => ['nullable', 'string', 'max:255'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
         ], [
-            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. Controleer of PHP of de webserver een uploadlimiet oplegt.',
+            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
         ]);
@@ -98,7 +93,6 @@ class PdfController extends Controller
             'path' => $newPath ?? $oldPath,
             'thumbnail_path' => $newThumbnailPath
                 ?? ($newPath !== null ? null : $oldThumbnailPath),
-            'page_names' => $validated['page_names'] ?? $pdfDocument->page_names ?? [],
         ]);
 
         if ($newPath !== null && $oldPath !== $newPath) {

@@ -75,30 +75,21 @@ class PdfUploadTest extends TestCase
             ->assertHeader('content-type', 'image/png');
     }
 
-    public function test_approved_admin_can_upload_an_optional_cover_and_page_names(): void
+    public function test_approved_admin_can_upload_an_optional_cover(): void
     {
         Storage::fake('local');
         $user = $this->approvedAdmin();
         $this->actingAs($user);
 
         $this->post(route('pdfs.store'), [
-            'name' => 'Document met eigen pagina’s',
+            'name' => 'Document met eigen voorpagina',
             'pdf' => UploadedFile::fake()->createWithContent('document.pdf', '%PDF-1.4 test document'),
             'cover' => $this->fakePngThumbnail(),
-            'page_names' => [
-                1 => 'Voorwoord',
-                2 => 'Inleiding',
-            ],
         ])->assertRedirect(route('home'));
 
         $pdfDocument = PdfDocument::query()->sole();
 
-        $this->assertSame(['1' => 'Voorwoord', '2' => 'Inleiding'], $pdfDocument->page_names);
         Storage::disk('local')->assertExists($pdfDocument->thumbnail_path);
-
-        $this->get(route('pdfs.show', $pdfDocument))
-            ->assertOk()
-            ->assertSee('data-page-names="{&quot;1&quot;:&quot;Voorwoord&quot;,&quot;2&quot;:&quot;Inleiding&quot;}"', false);
 
         $this->get(route('pdfs.thumbnail', $pdfDocument))
             ->assertOk()
@@ -119,7 +110,6 @@ class PdfUploadTest extends TestCase
         $pdfDocument = PdfDocument::query()->sole();
 
         $this->assertNull($pdfDocument->thumbnail_path);
-        $this->assertSame([], $pdfDocument->page_names);
         Storage::disk('local')->assertExists($pdfDocument->path);
 
         $this->get(route('home'))
@@ -139,18 +129,14 @@ class PdfUploadTest extends TestCase
             'name' => 'Oude naam',
             'path' => 'pdfs/original.pdf',
             'thumbnail_path' => 'pdf-thumbnails/original.png',
-            'page_names' => ['1' => 'Oude paginanaam'],
         ]);
 
         $this->get(route('pdfs.edit', $pdfDocument))
             ->assertOk()
-            ->assertSee('value="Oude naam"', false)
-            ->assertSee(route('pdfs.file', $pdfDocument))
-            ->assertSee('data-initial-page-names="{&quot;1&quot;:&quot;Oude paginanaam&quot;}"', false);
+            ->assertSee('value="Oude naam"', false);
 
         $this->put(route('pdfs.update', $pdfDocument), [
             'name' => 'Nieuwe naam',
-            'page_names' => ['1' => 'Aangepaste paginanaam'],
         ])->assertRedirect(route('home'));
 
         $this->get(route('home'))
@@ -163,7 +149,6 @@ class PdfUploadTest extends TestCase
         $this->assertSame('Nieuwe naam', $pdfDocument->name);
         $this->assertSame('pdfs/original.pdf', $pdfDocument->path);
         $this->assertSame('pdf-thumbnails/original.png', $pdfDocument->thumbnail_path);
-        $this->assertSame(['1' => 'Aangepaste paginanaam'], $pdfDocument->page_names);
         Storage::disk('local')->assertExists($pdfDocument->path);
         Storage::disk('local')->assertExists($pdfDocument->thumbnail_path);
     }
@@ -180,21 +165,18 @@ class PdfUploadTest extends TestCase
             'name' => 'Lichtplan',
             'path' => 'pdfs/original.pdf',
             'thumbnail_path' => 'pdf-thumbnails/original.png',
-            'page_names' => ['1' => 'Voorwoord'],
         ]);
 
         $this->put(route('pdfs.update', $pdfDocument), [
             'name' => 'Bijgewerkt lichtplan',
             'pdf' => UploadedFile::fake()->createWithContent('nieuw.pdf', '%PDF-1.4 replacement'),
             'cover' => $this->fakePngThumbnail(),
-            'page_names' => ['1' => 'Inleiding'],
         ])->assertRedirect(route('home'));
 
         $pdfDocument->refresh();
         $this->assertSame('Bijgewerkt lichtplan', $pdfDocument->name);
         $this->assertNotSame('pdfs/original.pdf', $pdfDocument->path);
         $this->assertNotSame('pdf-thumbnails/original.png', $pdfDocument->thumbnail_path);
-        $this->assertSame(['1' => 'Inleiding'], $pdfDocument->page_names);
         Storage::disk('local')->assertMissing('pdfs/original.pdf');
         Storage::disk('local')->assertMissing('pdf-thumbnails/original.png');
         Storage::disk('local')->assertExists($pdfDocument->path);
