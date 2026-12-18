@@ -33,9 +33,30 @@ class UserManagement extends Component
 
     public ?string $pendingApproval = null;
 
+    public ?int $editingUserId = null;
+
     public function mount(): void
     {
         $this->authorize('manage-users');
+    }
+
+    public function openUserEditor(int $userId): void
+    {
+        $this->authorize('manage-users');
+
+        $user = User::query()->findOrFail($userId);
+        $this->editingUserId = $user->id;
+        $this->roles[$user->id] = $user->role;
+        $this->approvals[$user->id] = $user->approval_status;
+
+        $this->modal('edit-user')->show();
+    }
+
+    public function closeUserEditor(): void
+    {
+        $this->authorize('manage-users');
+
+        $this->editingUserId = null;
     }
 
     public function requestRoleChange(int $userId, string $role): void
@@ -108,6 +129,13 @@ class UserManagement extends Component
     {
         $updated = DB::transaction(function () use ($userId, $role): bool {
             $user = User::query()->lockForUpdate()->findOrFail($userId);
+
+            if ($user->is(auth()->user())) {
+                $this->roles[$userId] = $user->role;
+                $this->addError("roles.{$userId}", __('Je kunt je eigen rol niet aanpassen.'));
+
+                return false;
+            }
 
             if ($user->isAdmin() && $role === User::ROLE_USER) {
                 $admins = User::query()
@@ -210,7 +238,16 @@ class UserManagement extends Component
 
     private function saveApproval(int $userId, string $approval): bool
     {
-        $updated = app(UpdateUserApproval::class)->execute(User::query()->findOrFail($userId), $approval);
+        $user = User::query()->findOrFail($userId);
+
+        if ($user->is(auth()->user())) {
+            $this->approvals[$userId] = $user->approval_status;
+            $this->addError("approval.{$userId}", __('Je kunt je eigen goedkeuringsstatus niet aanpassen.'));
+
+            return false;
+        }
+
+        $updated = app(UpdateUserApproval::class)->execute($user, $approval);
 
         if ($updated === true) {
             $this->dispatch('approval-updated');
@@ -235,6 +272,9 @@ class UserManagement extends Component
 
         return view('livewire.admin.user-management', [
             'users' => $users,
+            'editingUser' => $this->editingUserId === null
+                ? null
+                : User::query()->find($this->editingUserId),
             'pendingRoleUser' => $this->pendingRoleUserId === null
                 ? null
                 : User::query()->find($this->pendingRoleUserId),
