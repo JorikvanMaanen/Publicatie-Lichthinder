@@ -18,7 +18,7 @@ class HomeTest extends TestCase
 
     public function test_unverified_users_can_visit_the_home(): void
     {
-        $user = User::factory()->unverified()->create();
+        $user = User::factory()->unverified()->create(['approval_status' => User::APPROVAL_APPROVED]);
         $this->actingAs($user);
 
         $response = $this->get(route('home'));

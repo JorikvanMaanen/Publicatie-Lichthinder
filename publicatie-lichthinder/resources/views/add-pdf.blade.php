@@ -86,7 +86,7 @@
                 @if ($pdfDocument?->thumbnail_path)
                     <p class="text-sm text-zinc-600">Huidige voorpagina:</p>
                     <img
-                        src="{{ route('pdfs.thumbnail', $pdfDocument) }}"
+                        src="{{ route('pdfs.thumbnail', [$pdfDocument, 'v' => $pdfDocument->updated_at?->timestamp]) }}"
                         alt="Huidige voorpagina van {{ $pdfDocument->name }}"
                         class="max-h-48 w-fit rounded border border-zinc-200 object-contain"
                     >

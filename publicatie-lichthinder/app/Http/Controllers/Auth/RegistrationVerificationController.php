@@ -38,6 +38,15 @@ class RegistrationVerificationController
 
         $data = $createNewUser->validateRegistration($request->all());
 
+        // Only the browser session that submitted these details can complete them, so somebody else who
+        // enters the same e-mail address cannot replace the details (and password) behind the code.
+        $sessionToken = Str::random(40);
+        $request->session()->put('registration_verification_token', $sessionToken);
+        $registrationData = Crypt::encryptString(json_encode(
+            $data + ['session_token' => hash('sha256', $sessionToken)],
+            JSON_THROW_ON_ERROR,
+        ));
+
         $existing = DB::table('registration_verifications')
             ->where('email', $data['email'])
             ->first();
@@ -46,7 +55,7 @@ class RegistrationVerificationController
             DB::table('registration_verifications')
                 ->where('email', $data['email'])
                 ->update([
-                    'registration_data' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+                    'registration_data' => $registrationData,
                     'updated_at' => now(),
                 ]);
 
@@ -62,7 +71,7 @@ class RegistrationVerificationController
             ['email' => $data['email']],
             [
                 'code_hash' => $this->codeHash($code),
-                'registration_data' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)),
+                'registration_data' => $registrationData,
                 'attempts' => 0,
                 'expires_at' => now()->addMinutes(self::CODE_LIFETIME_MINUTES),
                 'resend_available_at' => now()->addSeconds(self::RESEND_COOLDOWN_SECONDS),
@@ -110,12 +119,13 @@ class RegistrationVerificationController
             'code' => ['required', 'digits:6'],
         ]);
         $email = $request->session()->get('registration_verification_email');
+        $sessionToken = (string) $request->session()->get('registration_verification_token');
 
         if (! is_string($email)) {
             return redirect()->route('register');
         }
 
-        $user = DB::transaction(function () use ($email, $validated, $createNewUser): ?User {
+        $user = DB::transaction(function () use ($email, $sessionToken, $validated, $createNewUser): ?User {
             $verification = DB::table('registration_verifications')
                 ->where('email', $email)
                 ->lockForUpdate()
@@ -144,6 +154,11 @@ class RegistrationVerificationController
             }
 
             $data = json_decode(Crypt::decryptString($verification->registration_data), true, flags: JSON_THROW_ON_ERROR);
+
+            if (! hash_equals((string) ($data['session_token'] ?? ''), hash('sha256', $sessionToken))) {
+                return null;
+            }
+
             $user = $createNewUser->create($data);
             $user->forceFill(['email_verified_at' => now()])->save();
 
@@ -158,7 +173,7 @@ class RegistrationVerificationController
             ]);
         }
 
-        $request->session()->forget('registration_verification_email');
+        $request->session()->forget(['registration_verification_email', 'registration_verification_token']);
 
         return redirect()->route('auth.account-created');
     }

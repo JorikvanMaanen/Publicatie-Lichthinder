@@ -23,6 +23,18 @@ use ReflectionFunction;
 use ReflectionParameter;
 use TypeError;
 
+use function array_key_exists;
+use function array_slice;
+use function call_user_func;
+use function count;
+use function func_get_args;
+use function in_array;
+use function is_array;
+use function is_callable;
+use function is_int;
+use function is_null;
+use function is_string;
+
 class Container implements ArrayAccess, ContainerContract
 {
     use ReflectsClosures;
@@ -30,7 +42,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The current globally available container (if any).
      *
-     * @var static
+     * @var static|null
      */
     protected static $instance;
 
@@ -100,7 +112,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The stack of concretions currently being built.
      *
-     * @var array[]
+     * @var array<int, string|int>
      */
     protected $buildStack = [];
 
@@ -198,7 +210,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * The callback used to determine the container's environment.
      *
-     * @var (callable(array<int, string>|string): bool|string)|null
+     * @var (callable(array<int, string>|string): (bool|string))|null
      */
     protected $environmentResolver = null;
 
@@ -369,9 +381,7 @@ class Container implements ArrayAccess, ContainerContract
         // If no concrete type was given, we will simply set the concrete type to the
         // abstract type. After that, the concrete type to be registered as shared
         // without being forced to state their classes in both of the parameters.
-        if (is_null($concrete)) {
-            $concrete = $abstract;
-        }
+        $concrete ??= $abstract;
 
         // If the factory is not a Closure, it means it is just a class name which is
         // bound into this container to the abstract type and we will just wrap it
@@ -654,9 +664,7 @@ class Container implements ArrayAccess, ContainerContract
         $tags = is_array($tags) ? $tags : array_slice(func_get_args(), 1);
 
         foreach ($tags as $tag) {
-            if (! isset($this->tags[$tag])) {
-                $this->tags[$tag] = [];
-            }
+            $this->tags[$tag] ??= [];
 
             foreach ((array) $abstracts as $abstract) {
                 $this->tags[$tag][] = $abstract;
@@ -730,7 +738,7 @@ class Container implements ArrayAccess, ContainerContract
      */
     public function refresh($abstract, $target, $method)
     {
-        return $this->rebinding($abstract, function ($app, $instance) use ($target, $method) {
+        return $this->rebinding($abstract, function ($app, $instance) use ($target, $method): void {
             $target->{$method}($instance);
         });
     }
@@ -928,9 +936,7 @@ class Container implements ArrayAccess, ContainerContract
 
         $this->with[] = $parameters;
 
-        if (is_null($concrete)) {
-            $concrete = $this->getConcrete($abstract);
-        }
+        $concrete ??= $this->getConcrete($abstract);
 
         // We're ready to instantiate an instance of the concrete type registered for
         // the binding. This will instantiate the types, as well as resolve any of
@@ -1076,6 +1082,10 @@ class Container implements ArrayAccess, ContainerContract
      */
     protected function getContextualConcrete($abstract)
     {
+        if ($this->contextual === []) {
+            return null;
+        }
+
         if (! is_null($binding = $this->findInContextualBindings($abstract))) {
             return $binding;
         }
@@ -1651,7 +1661,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Get the name of the binding the container is currently resolving.
      *
-     * @return class-string|string|null
+     * @return class-string|string|int|null
      */
     public function currentlyResolving()
     {
@@ -1768,7 +1778,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Set the callback which determines the current container environment.
      *
-     * @param  (callable(array<int, string>|string): bool|string)|null  $callback
+     * @param  (callable(array<int, string>|string): (bool|string))|null  $callback
      * @return void
      */
     public function resolveEnvironmentUsing(?callable $callback)
@@ -1819,7 +1829,7 @@ class Container implements ArrayAccess, ContainerContract
     /**
      * Set the shared instance of the container.
      *
-     * @return \Illuminate\Contracts\Container\Container|static
+     * @return \Illuminate\Contracts\Container\Container|static|null
      */
     public static function setInstance(?ContainerContract $container = null)
     {

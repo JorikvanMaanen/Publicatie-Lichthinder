@@ -5,7 +5,7 @@
     </head>
     <body
         class="app-body min-h-screen antialiased"
-        style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_lichtblauw.jpg') }}'); background-position: center; background-size: cover; background-attachment: fixed;"
+        style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_lichtblauw.jpg') }}'); background-position: center; background-size: cover;"
     >
         <flux:sidebar sticky collapsible="mobile" class="app-shell-sidebar border-e border-zinc-200">
                 <flux:sidebar.header class="relative">

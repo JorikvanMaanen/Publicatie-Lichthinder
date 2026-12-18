@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Larastan\Larastan\Rules;
 
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Larastan\Larastan\Support\CallArgumentsHelper;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
-use PHPStan\Rules\Rule;
+use PHPStan\DependencyInjection\AutowiredService;
+use PHPStan\Rules\MultipleNodeTypesRule;
 use PHPStan\Rules\RuleError;
 use PHPStan\Type\ObjectType;
 
@@ -19,11 +22,18 @@ use function preg_match;
 use function str_starts_with;
 use function strtolower;
 
-/** @implements Rule<Node\Expr\CallLike> */
-class RelationExistenceRule implements Rule
+/** @implements MultipleNodeTypesRule<Node\Expr\CallLike> */
+#[AutowiredService]
+class RelationExistenceRule implements MultipleNodeTypesRule
 {
-    public function __construct(private RelationExistenceHelper $relationExistenceHelper)
+    public function __construct(private RelationExistenceHelper $relationExistenceHelper, private CallArgumentsHelper $callArgumentsHelper)
     {
+    }
+
+    /** @inheritDoc */
+    public function getNodeTypes(): array
+    {
+        return [MethodCall::class, Node\Expr\StaticCall::class];
     }
 
     public function getNodeType(): string
@@ -78,18 +88,16 @@ class RelationExistenceRule implements Rule
             return [];
         }
 
-        $args = $node->getArgs();
+        $args = $this->callArgumentsHelper->ofMethodCall($node, $scope) ?? [];
 
         if ($args === [] || $args[0]->unpack) {
             return [];
         }
 
-        foreach ($args as $arg) {
-            if ($arg->name !== null && in_array($arg->name->toString(), ['relation', 'relations'], true)) {
-                $args = [$arg];
-                break;
-            }
-        }
+        // Laravel does not parse a column selection such as `posts:id` when the name is paired with a callback.
+        $constrained = in_array($method, ['with', 'withwherehas'], true)
+            && isset($args[1])
+            && (new ObjectType(Closure::class))->isSuperTypeOf($scope->getType($args[1]->value))->yes();
 
         $receiver = $node instanceof Node\Expr\StaticCall ? $node->class : $node->var;
         $type     = $receiver instanceof Node\Name ? $scope->resolveTypeByName($receiver) : $scope->getType($receiver);
@@ -112,7 +120,7 @@ class RelationExistenceRule implements Rule
                 continue;
             }
 
-            $errors = array_merge($errors, $this->relationExistenceHelper->check($scope->getType($arg->value), $type, $node, $scope, $aggregate));
+            $errors = array_merge($errors, $this->relationExistenceHelper->check($scope->getType($arg->value), $type, $node, $scope, $aggregate, $constrained));
         }
 
         return $errors;

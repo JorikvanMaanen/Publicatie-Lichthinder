@@ -11,7 +11,8 @@
                         <div class="nsvv-panel relative aspect-[472/668] max-w-full overflow-hidden rounded-xl text-center transition hover:border-accent hover:shadow-md">
                             @if ($pdfDocument->thumbnail_path)
                                 <img
-                                    src="{{ route('pdfs.thumbnail', $pdfDocument) }}"
+                                    src="{{ route('pdfs.thumbnail', [$pdfDocument, 'v' => $pdfDocument->updated_at?->timestamp]) }}"
+                                    loading="lazy"
                                     alt="{{ __('Voorpagina van :name', ['name' => $pdfDocument->name]) }}"
                                     class="size-full object-contain"
                                 >

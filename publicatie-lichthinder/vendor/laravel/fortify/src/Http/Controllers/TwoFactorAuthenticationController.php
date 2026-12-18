@@ -8,7 +8,6 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\TwoFactorDisabledResponse;
 use Laravel\Fortify\Contracts\TwoFactorEnabledResponse;
-use Laravel\Fortify\Fortify;
 
 class TwoFactorAuthenticationController extends Controller
 {
@@ -21,15 +20,7 @@ class TwoFactorAuthenticationController extends Controller
      */
     public function store(Request $request, EnableTwoFactorAuthentication $enable)
     {
-        $user = $request->user();
-
-        $enable($user, $request->boolean('force', false));
-
-        if (Fortify::confirmsTwoFactorAuthentication() &&
-            ! is_null($user->two_factor_secret) &&
-            is_null($user->two_factor_confirmed_at)) {
-            $request->session()->remove('two_factor_confirming_at');
-        }
+        $enable($request->user(), $request->boolean('force', false));
 
         return app(TwoFactorEnabledResponse::class);
     }

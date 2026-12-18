@@ -102,7 +102,7 @@
                                     </select>
                                 </span>
 
-                                @error("approval.{$user->id}")
+                                @error("approvals.{$user->id}")
                                     <p class="mt-1 text-sm text-red-600">
                                         {{ $message }}
                                     </p>
@@ -167,9 +167,6 @@
                             <option value="rejected">{{ __('Afgekeurd') }}</option>
                         </select>
                     </span>
-                    @error("approval.{$editingUser->id}")
-                        <p class="text-sm text-red-600">{{ $message }}</p>
-                    @enderror
                     @error("approvals.{$editingUser->id}")
                         <p class="text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -216,7 +213,7 @@
             @endif
 
             @if ($pendingApprovalUserId)
-                @error("approval.{$pendingApprovalUserId}")
+                @error("approvals.{$pendingApprovalUserId}")
                     <p class="text-sm text-red-600">
                         {{ $message }}
                     </p>

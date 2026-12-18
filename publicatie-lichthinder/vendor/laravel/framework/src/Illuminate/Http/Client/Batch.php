@@ -4,13 +4,15 @@ namespace Illuminate\Http\Client;
 
 use Carbon\CarbonImmutable;
 use Closure;
-use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use GuzzleHttp\Promise\EachPromise;
 use GuzzleHttp\Utils;
 use Illuminate\Http\Client\Promises\LazyPromise;
 use Illuminate\Support\Defer\DeferredCallback;
 
+use function call_user_func;
 use function Illuminate\Support\defer;
+use function is_null;
 
 /**
  * @mixin \Illuminate\Http\Client\Factory
@@ -135,7 +137,6 @@ class Batch
     /**
      * Add a request to the batch with a key.
      *
-     * @param  string  $key
      * @return \Illuminate\Http\Client\PendingRequest
      *
      * @throws \Illuminate\Http\Client\BatchInProgressException
@@ -237,7 +238,6 @@ class Batch
     /**
      * Set the maximum number of concurrent requests.
      *
-     * @param  int  $limit
      * @return Batch
      */
     public function concurrency(int $limit): self
@@ -249,8 +249,6 @@ class Batch
 
     /**
      * Defer the batch to run in the background after the current task has finished.
-     *
-     * @return \Illuminate\Support\Defer\DeferredCallback
      */
     public function defer(): DeferredCallback
     {
@@ -290,6 +288,7 @@ class Batch
                     if (
                         ($result instanceof Response && $result->failed()) ||
                         $result instanceof RequestException ||
+                        $result instanceof GuzzleRequestException ||
                         $result instanceof ConnectionException
                     ) {
                         $this->incrementFailedRequests();
@@ -304,7 +303,11 @@ class Batch
                 'rejected' => function ($reason, $key) {
                     $this->decrementPendingRequests();
 
-                    if ($reason instanceof RequestException || $reason instanceof ConnectionException) {
+                    if (
+                        $reason instanceof RequestException ||
+                        $reason instanceof GuzzleRequestException ||
+                        $reason instanceof ConnectionException
+                    ) {
                         $this->incrementFailedRequests();
 
                         if ($this->catchCallback !== null) {
@@ -335,7 +338,7 @@ class Batch
         // Before returning the results, we must ensure that the results are sorted
         // in the same order as the requests were defined, respecting any custom
         // key names that were assigned to this request using the "as" method.
-        uksort($results, function ($key1, $key2) {
+        uksort($results, function ($key1, $key2): int {
             return array_search($key1, array_keys($this->requests), true) <=>
                    array_search($key2, array_keys($this->requests), true);
         });
@@ -376,8 +379,6 @@ class Batch
 
     /**
      * Determine if the batch has finished executing.
-     *
-     * @return bool
      */
     public function finished(): bool
     {
@@ -386,8 +387,6 @@ class Batch
 
     /**
      * Increment the count of total and pending requests in the batch.
-     *
-     * @return void
      */
     protected function incrementPendingRequests(): void
     {
@@ -397,8 +396,6 @@ class Batch
 
     /**
      * Decrement the count of pending requests in the batch.
-     *
-     * @return void
      */
     protected function decrementPendingRequests(): void
     {
@@ -407,8 +404,6 @@ class Batch
 
     /**
      * Determine if the batch has job failures.
-     *
-     * @return bool
      */
     public function hasFailures(): bool
     {
@@ -417,8 +412,6 @@ class Batch
 
     /**
      * Increment the count of failed requests in the batch.
-     *
-     * @return void
      */
     protected function incrementFailedRequests(): void
     {
@@ -438,8 +431,6 @@ class Batch
     /**
      * Add a request to the batch with a numeric index.
      *
-     * @param  string  $method
-     * @param  array  $parameters
      * @return \Illuminate\Http\Client\PendingRequest|\GuzzleHttp\Promise\Promise
      *
      * @throws \Illuminate\Http\Client\BatchInProgressException

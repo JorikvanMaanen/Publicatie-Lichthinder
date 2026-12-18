@@ -51,7 +51,11 @@
         background-image: var(--nsvv-background-blue) !important;
         background-position: center;
         background-size: cover;
-        background-attachment: fixed;
+
+        /* A fixed background repaints on every scroll on phones; only use it on large screens. */
+        @media (min-width: 64rem) {
+            background-attachment: fixed;
+        }
     }
 
     .app-body flux-main,
@@ -61,7 +65,11 @@
         background-image: var(--nsvv-background-blue) !important;
         background-position: center;
         background-size: cover;
-        background-attachment: fixed;
+
+        /* A fixed background repaints on every scroll on phones; only use it on large screens. */
+        @media (min-width: 64rem) {
+            background-attachment: fixed;
+        }
     }
 
     .app-shell-sidebar {
@@ -98,7 +106,11 @@
         background-image: var(--nsvv-background-blue);
         background-position: center;
         background-size: cover;
-        background-attachment: fixed;
+
+        /* A fixed background repaints on every scroll on phones; only use it on large screens. */
+        @media (min-width: 64rem) {
+            background-attachment: fixed;
+        }
     }
 
     .auth-login .auth-content-panel,

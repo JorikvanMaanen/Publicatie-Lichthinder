@@ -433,59 +433,127 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             }
         }).catch((error) => console.warn('Could not read the PDF bookmarks.', error));
 
+        const getScale = (page) => Math.min(viewer.clientWidth - 32, 1000) / page.view[2];
+        const setPageSize = (pageData) => {
+            const baseViewport = pageData.page.getViewport({ scale: 1 });
+            pageData.scale = getScale(pageData.page);
+            pageData.canvas.style.width = `${Math.floor(baseViewport.width * pageData.scale)}px`;
+            pageData.canvas.style.height = `${Math.floor(baseViewport.height * pageData.scale)}px`;
+        };
+
+        // Measure every page first, so the scroll height is right before anything is drawn.
         for (const pageData of pages) {
-            const { pageNumber, pageContainer, canvas } = pageData;
-            const page = await pdf.getPage(pageNumber);
-            let textContent;
+            pageData.page = await pdf.getPage(pageData.pageNumber);
+            setPageSize(pageData);
 
             if (searchEnabled) {
-                textContent = await page.getTextContent();
-                pageData.searchItems = textContent.items
+                pageData.textContent = await pageData.page.getTextContent();
+                pageData.searchItems = pageData.textContent.items
                     .map((item) => ('str' in item ? item.str : ''))
                     .filter(Boolean);
                 pageData.text = createPdfSearchIndex(pageData.searchItems).text;
             }
+        }
 
-            const baseViewport = page.getViewport({ scale: 1 });
-            const maxWidth = Math.min(viewer.clientWidth - 32, 1000);
-            const scale = maxWidth / baseViewport.width;
-            const outputScale = window.devicePixelRatio || 1;
-            const viewport = page.getViewport({ scale: scale * outputScale });
-            const context = canvas.getContext('2d');
+        // Only pages near the visible area are drawn; pages far away release their canvas memory.
+        const renderPage = async (pageData) => {
+            const { page, pageContainer, canvas, scale } = pageData;
+            const viewport = page.getViewport({ scale: scale * (window.devicePixelRatio || 1) });
 
+            pageData.rendering = true;
             canvas.width = Math.floor(viewport.width);
             canvas.height = Math.floor(viewport.height);
-            canvas.style.width = `${Math.floor(baseViewport.width * scale)}px`;
-            canvas.style.height = `${Math.floor(baseViewport.height * scale)}px`;
 
-            await page.render({
-                canvas,
-                canvasContext: context,
-                viewport,
-                background: 'rgb(255, 255, 255)',
-            }).promise;
+            try {
+                await page.render({
+                    canvas,
+                    canvasContext: canvas.getContext('2d'),
+                    viewport,
+                    background: 'rgb(255, 255, 255)',
+                }).promise;
 
-            addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
+                addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
 
-            if (searchEnabled) {
-                const textLayerContainer = document.createElement('div');
-                const textLayerViewport = page.getViewport({ scale });
-                textLayerContainer.className = 'textLayer';
-                textLayerContainer.style.setProperty('--total-scale-factor', String(scale));
-                pageContainer.append(textLayerContainer);
+                if (searchEnabled && pageData.textDivs.length === 0) {
+                    const textLayerContainer = document.createElement('div');
+                    textLayerContainer.className = 'textLayer';
+                    textLayerContainer.style.setProperty('--total-scale-factor', String(scale));
+                    pageContainer.append(textLayerContainer);
 
-                const textLayer = new pdfjs.TextLayer({
-                    textContentSource: textContent,
-                    container: textLayerContainer,
-                    viewport: textLayerViewport,
-                });
+                    const textLayer = new pdfjs.TextLayer({
+                        textContentSource: pageData.textContent,
+                        container: textLayerContainer,
+                        viewport: page.getViewport({ scale }),
+                    });
 
-                await textLayer.render();
-                pageData.searchItems = textLayer.textContentItemsStr;
-                pageData.textDivs = textLayer.textDivs;
-                pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+                    await textLayer.render();
+                    pageData.searchItems = textLayer.textContentItemsStr;
+                    pageData.textDivs = textLayer.textDivs;
+                    pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+                    highlightPdfText(pageData, viewer.dataset.pdfSearchQuery || '');
+                }
+            } finally {
+                pageData.rendering = false;
             }
-        }
+
+            if (pageData.scale !== scale) {
+                pageContainer.querySelector('.textLayer')?.remove();
+                pageData.textDivs = [];
+            }
+
+            if (!pageData.visible) {
+                canvas.width = 0;
+            } else if (pageData.scale !== scale) {
+                renderPage(pageData);
+            }
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                const pageData = pages[Number(entry.target.dataset.pageIndex)];
+                pageData.visible = entry.isIntersecting;
+
+                if (pageData.rendering) {
+                    continue;
+                }
+
+                if (entry.isIntersecting && pageData.canvas.width === 0) {
+                    renderPage(pageData);
+                } else if (!entry.isIntersecting) {
+                    pageData.canvas.width = 0;
+                }
+            }
+        }, { root: viewer, rootMargin: '150% 0px' });
+
+        pages.forEach((pageData, index) => {
+            pageData.canvas.width = 0;
+            pageData.pageContainer.dataset.pageIndex = String(index);
+            observer.observe(pageData.pageContainer);
+        });
+
+        // When the window gets wider or narrower, scale the pages along and redraw the visible ones.
+        let viewerWidth = viewer.clientWidth;
+        new ResizeObserver(() => {
+            if (viewer.clientWidth === viewerWidth) {
+                return;
+            }
+
+            viewerWidth = viewer.clientWidth;
+
+            for (const pageData of pages) {
+                setPageSize(pageData);
+                pageData.pageContainer.querySelector('.textLayer')?.remove();
+                pageData.textDivs = [];
+
+                if (!pageData.rendering) {
+                    pageData.canvas.width = 0;
+
+                    if (pageData.visible) {
+                        renderPage(pageData);
+                    }
+                }
+            }
+        }).observe(viewer);
 
         initializePdfSearch(viewer, pages);
         viewer.querySelector('[data-pdf-fallback]')?.remove();
@@ -533,6 +601,7 @@ const initializePdfSearch = (viewer, pages) => {
 
     const updateSearch = () => {
         const query = input.value.trim().replace(/\s+/g, ' ').toLowerCase();
+        viewer.dataset.pdfSearchQuery = query;
         pages.forEach((page) => highlightPdfText(page, query));
         matchingPages = query
             ? pages.filter(({ text }) => text.toLowerCase().includes(query)).map(({ pageNumber }) => pageNumber)
@@ -667,7 +736,7 @@ const initializePdfCovers = async () => {
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
         for (const canvas of covers) {
-            const loadingTask = pdfjs.getDocument({ url: canvas.dataset.pdfCover });
+            const loadingTask = pdfjs.getDocument({ url: canvas.dataset.pdfCover, disableAutoFetch: true, disableStream: true });
             const pdf = await loadingTask.promise;
 
             try {

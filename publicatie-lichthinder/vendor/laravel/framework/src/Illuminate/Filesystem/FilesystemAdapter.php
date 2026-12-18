@@ -41,6 +41,15 @@ use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+use function array_key_exists;
+use function call_user_func;
+use function count;
+use function func_get_args;
+use function is_array;
+use function is_null;
+use function is_resource;
+use function is_string;
+
 /**
  * @mixin \League\Flysystem\FilesystemOperator
  */
@@ -102,10 +111,6 @@ class FilesystemAdapter implements CloudFilesystemContract
 
     /**
      * Create a new filesystem adapter instance.
-     *
-     * @param  \League\Flysystem\FilesystemOperator  $driver
-     * @param  \League\Flysystem\FilesystemAdapter  $adapter
-     * @param  array  $config
      */
     public function __construct(FilesystemOperator $driver, FlysystemAdapter $adapter, array $config = [])
     {
@@ -337,7 +342,6 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string  $path
      * @param  string|null  $name
-     * @param  array  $headers
      * @param  string|null  $disposition
      * @return \Symfony\Component\HttpFoundation\StreamedResponse
      *
@@ -362,7 +366,7 @@ class FilesystemAdapter implements CloudFilesystemContract
 
         $response->headers->replace($headers);
 
-        $response->setCallback(function () use ($path) {
+        $response->setCallback(function () use ($path): void {
             $stream = $this->readStream($path);
             fpassthru($stream);
             fclose($stream);
@@ -374,10 +378,8 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Create a streamed download response for a given file.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  string  $path
      * @param  string|null  $name
-     * @param  array  $headers
      * @return \Symfony\Component\HttpFoundation\StreamedResponse
      *
      * @throws UnableToRetrieveMetadata
@@ -394,7 +396,6 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string  $path
      * @param  string|null  $name
-     * @param  array  $headers
      * @return \Symfony\Component\HttpFoundation\StreamedResponse
      *
      * @throws UnableToRetrieveMetadata
@@ -420,7 +421,9 @@ class FilesystemAdapter implements CloudFilesystemContract
      */
     protected function fallbackName($name)
     {
-        return str_replace('%', '', Str::ascii($name));
+        $fallback = str_replace('%', '', Str::ascii($name));
+
+        return $fallback !== '' ? $fallback : str_repeat('_', mb_strlen($name));
     }
 
     /**
@@ -671,13 +674,18 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Copy a file to another disk.
      *
-     * @param  string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
+     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
      * @param  string  $from
      * @param  string|null  $to
+     * @param  mixed  $options
      * @return bool
      */
-    public function copyToDisk($disk, $from, $to = null)
+    public function copyToDisk($disk, $from, $to = null, $options = [])
     {
+        $options = is_string($options)
+            ? ['visibility' => $options]
+            : (array) $options;
+
         $destination = $disk instanceof FilesystemContract
             ? $disk
             : Container::getInstance()->make(FilesystemFactory::class)->disk($disk);
@@ -693,7 +701,7 @@ class FilesystemAdapter implements CloudFilesystemContract
         }
 
         try {
-            return $destination->writeStream($to ?? $from, $stream);
+            return $destination->writeStream($to ?? $from, $stream, $options);
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
@@ -704,14 +712,15 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Move a file to another disk.
      *
-     * @param  string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
+     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
      * @param  string  $from
      * @param  string|null  $to
+     * @param  mixed  $options
      * @return bool
      */
-    public function moveToDisk($disk, $from, $to = null)
+    public function moveToDisk($disk, $from, $to = null, $options = [])
     {
-        return $this->copyToDisk($disk, $from, $to) && $this->delete($from);
+        return $this->copyToDisk($disk, $from, $to, $options) && $this->delete($from);
     }
 
     /**
@@ -911,7 +920,6 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string  $path
      * @param  \DateTimeInterface  $expiration
-     * @param  array  $options
      * @return string
      *
      * @throws \RuntimeException
@@ -936,7 +944,6 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string  $path
      * @param  \DateTimeInterface  $expiration
-     * @param  array  $options
      * @return array
      *
      * @throws \RuntimeException
@@ -990,7 +997,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string|null  $directory
      * @param  bool  $recursive
-     * @return array<string>
+     * @return list<string>
      */
     public function files($directory = null, $recursive = false)
     {
@@ -1009,7 +1016,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      * Get all of the files from the given directory (recursive).
      *
      * @param  string|null  $directory
-     * @return array<string>
+     * @return list<string>
      */
     public function allFiles($directory = null)
     {
@@ -1021,7 +1028,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      *
      * @param  string|null  $directory
      * @param  bool  $recursive
-     * @return array<string>
+     * @return list<string>
      */
     public function directories($directory = null, $recursive = false)
     {
@@ -1039,7 +1046,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      * Get all the directories within a given directory (recursive).
      *
      * @param  string|null  $directory
-     * @return array<string>
+     * @return list<string>
      */
     public function allDirectories($directory = null)
     {
@@ -1146,7 +1153,6 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Define a custom callback that generates file download responses.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function serveUsing(Closure $callback)
@@ -1157,7 +1163,6 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Define a custom temporary URL builder callback.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function buildTemporaryUrlsUsing(Closure $callback)
@@ -1168,7 +1173,6 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Define a custom temporary upload URL builder callback.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function buildTemporaryUploadUrlsUsing(Closure $callback)
@@ -1178,8 +1182,6 @@ class FilesystemAdapter implements CloudFilesystemContract
 
     /**
      * Determine if Flysystem exceptions should be thrown.
-     *
-     * @return bool
      */
     protected function throwsExceptions(): bool
     {
@@ -1203,8 +1205,6 @@ class FilesystemAdapter implements CloudFilesystemContract
 
     /**
      * Determine if Flysystem exceptions should be reported.
-     *
-     * @return bool
      */
     protected function shouldReport(): bool
     {

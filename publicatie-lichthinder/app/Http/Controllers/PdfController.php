@@ -46,6 +46,10 @@ class PdfController extends Controller
         $thumbnailPath = $thumbnail?->store('pdf-thumbnails', 'local');
 
         if ($path === false || ($thumbnail !== null && $thumbnailPath === false)) {
+            if (is_string($path)) {
+                Storage::disk('local')->delete($path);
+            }
+
             throw new \RuntimeException('The PDF or its thumbnail could not be stored.');
         }
 
@@ -127,11 +131,12 @@ class PdfController extends Controller
     {
         $paths = array_filter([$pdfDocument->path, $pdfDocument->thumbnail_path]);
 
-        if ($paths !== [] && ! Storage::disk('local')->delete($paths)) {
-            throw new \RuntimeException('The PDF or its cover could not be deleted.');
-        }
-
+        // Remove the record first, so a failed file delete never leaves a record without its file.
         $pdfDocument->delete();
+
+        if ($paths !== []) {
+            Storage::disk('local')->delete($paths);
+        }
 
         return redirect()->route('home')->with('status', 'PDF verwijderd.');
     }
@@ -158,14 +163,17 @@ class PdfController extends Controller
 
     public function thumbnail(PdfDocument $pdfDocument): BinaryFileResponse
     {
-        abort_unless($pdfDocument->thumbnail_path, 404);
+        $thumbnailPath = $pdfDocument->thumbnail_path;
 
-        $path = Storage::disk('local')->path($pdfDocument->thumbnail_path);
+        abort_if($thumbnailPath === null || $thumbnailPath === '', 404);
+
+        $path = Storage::disk('local')->path($thumbnailPath);
 
         abort_unless(is_file($path), 404);
 
+        // The URL carries a version (v=updated_at), so the browser may keep the image for a day.
         $response = response()->file($path);
-        $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+        $response->headers->set('Cache-Control', 'private, max-age=86400');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
 
         return $response;

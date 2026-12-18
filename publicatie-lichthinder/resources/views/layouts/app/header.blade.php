@@ -7,7 +7,7 @@
 
 <body
     class="app-body min-h-screen antialiased"
-    style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_lichtblauw.jpg') }}'); background-position: center; background-size: cover; background-attachment: fixed;"
+    style="background-image: url('{{ asset('images/Lichtdatabank_achtergrond_lichtblauw.jpg') }}'); background-position: center; background-size: cover;"
 >
     <flux:header container class="app-shell-header border-b border-zinc-200">
         <flux:sidebar.toggle class="lg:hidden mr-2" icon="bars-2" inset="left" />
