@@ -24,7 +24,7 @@ class UsageAnalyticsController extends Controller
         $firstRecordedDate = DB::table('daily_usage_statistics')->min('date');
 
         [$start, $end, $groupByMonth] = match ($period) {
-            'week' => [$today->subDays(6), $today, false],
+            default => [$today->subDays(6), $today, false],
             'month' => [$today->subDays(29), $today, false],
             'year' => [$today->startOfYear(), $today, true],
             'two_years' => [$today->subYears(2)->startOfMonth(), $today, true],
@@ -102,7 +102,7 @@ class UsageAnalyticsController extends Controller
             'periodLabel' => $period === 'custom'
                 ? __('Afgelopen :count jaar', ['count' => $years])
                 : match ($period) {
-                    'week' => __('Afgelopen 7 dagen'),
+                    default => __('Afgelopen 7 dagen'),
                     'month' => __('Afgelopen 30 dagen'),
                     'year' => __('Dit jaar'),
                     'two_years' => __('Afgelopen 2 jaar'),

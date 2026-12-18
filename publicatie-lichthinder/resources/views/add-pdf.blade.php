@@ -86,7 +86,7 @@
                 @if ($pdfDocument?->thumbnail_path)
                     <p class="text-sm text-zinc-600">Huidige voorpagina:</p>
                     <img
-                        src="{{ route('pdfs.thumbnail', $pdfDocument) }}"
+                        src="{{ route('pdfs.thumbnail', [$pdfDocument, 'v' => $pdfDocument->updated_at?->timestamp]) }}"
                         alt="Huidige voorpagina van {{ $pdfDocument->name }}"
                         class="max-h-48 w-fit rounded border border-zinc-200 object-contain"
                     >
@@ -96,11 +96,10 @@
                     data-thumbnail-status
                     data-empty-message="{{ __('De voorpagina wordt automatisch uit de eerste PDF-pagina gemaakt als je geen eigen afbeelding kiest.') }}"
                     data-loading-message="{{ __('PDF wordt gecontroleerd en voorpagina wordt gemaakt...') }}"
-                    data-ready-message="{{ __('PDF is klaar. Pagina’s een naam geven kan hieronder.') }}"
+                    data-ready-message="{{ __('PDF is klaar.') }}"
                     data-cover-ready-message="{{ __('PDF is klaar. Je eigen voorpagina wordt gebruikt.') }}"
                     data-cover-resize-error-message="{{ __('De voorpagina kon niet automatisch worden verkleind. Kies een kleinere afbeelding.') }}"
-                    data-existing-ready-message="{{ __('Bestaande PDF geladen. Je kunt de paginanamen aanpassen.') }}"
-                    data-preview-error-message="{{ __('PDF is geselecteerd, maar automatisch pagina’s uitlezen is niet gelukt. Je kunt de PDF nog steeds uploaden; kies eventueel zelf een voorpagina.') }}"
+                    data-preview-error-message="{{ __('PDF is geselecteerd, maar de voorpagina kon niet automatisch worden gemaakt. Je kunt de PDF nog steeds uploaden; kies eventueel zelf een voorpagina.') }}"
                     aria-live="polite"
                     class="text-sm text-zinc-600"
                 >
@@ -113,23 +112,6 @@
                     <p class="text-sm text-red-600">{{ $message }}</p>
                 @enderror
                 @error('thumbnail')
-                    <p class="text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <div
-                class="flex flex-col gap-2"
-                data-page-names-container
-                data-initial-page-names="{{ json_encode(old('page_names', $pdfDocument?->page_names ?? []), JSON_HEX_APOS | JSON_HEX_QUOT) }}"
-                data-existing-pdf-url="{{ $pdfDocument ? route('pdfs.file', $pdfDocument) : '' }}"
-            >
-                <h2 class="text-sm font-medium">Namen van de pagina’s (optioneel)</h2>
-                <p class="text-sm text-zinc-600">Kies eerst een PDF om per pagina een naam in te vullen. Laat een veld leeg om het standaardnummer te gebruiken.</p>
-                <div data-page-names class="flex flex-col gap-3"></div>
-                @error('page_names')
-                    <p class="text-sm text-red-600">{{ $message }}</p>
-                @enderror
-                @error('page_names.*')
                     <p class="text-sm text-red-600">{{ $message }}</p>
                 @enderror
             </div>

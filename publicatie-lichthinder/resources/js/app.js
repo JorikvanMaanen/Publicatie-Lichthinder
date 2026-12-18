@@ -150,7 +150,7 @@ const inspectPdfFile = async (pdfFile, pdfjs, generateThumbnail) => {
             });
         }
 
-        return { pageCount: pdf.numPages, thumbnail };
+        return { thumbnail };
     } finally {
         await loadingTask.destroy();
     }
@@ -269,75 +269,13 @@ const initializePdfUpload = () => {
     const thumbnailInput = form.querySelector('input[name="thumbnail"]');
     const coverInput = form.querySelector('input[name="cover"]');
     const status = form.querySelector('[data-thumbnail-status]');
-    const pageNamesContainer = form.querySelector('[data-page-names-container]');
-    const pageNamesList = pageNamesContainer.querySelector('[data-page-names]');
-    const savedPageNames = JSON.parse(pageNamesContainer.dataset.initialPageNames || '{}');
-    const existingPdfUrl = pageNamesContainer.dataset.existingPdfUrl;
-    let initialPageNames = savedPageNames && typeof savedPageNames === 'object' ? savedPageNames : {};
     let pdfProcessingPromise = Promise.resolve(false);
     let selectedFile = null;
-
-    const renderPageNames = (pageCount, pageNames) => {
-        pageNamesList.replaceChildren();
-
-        for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
-            const fieldId = `page-name-${pageNumber}`;
-            const field = document.createElement('div');
-            const label = document.createElement('label');
-            const input = document.createElement('input');
-
-            field.className = 'flex flex-col gap-1';
-            label.htmlFor = fieldId;
-            label.className = 'text-sm text-zinc-700';
-            label.textContent = `Pagina ${pageNumber}`;
-            input.id = fieldId;
-            input.name = `page_names[${pageNumber}]`;
-            input.type = 'text';
-            input.maxLength = 255;
-            input.value = pageNames[String(pageNumber)] ?? '';
-            input.placeholder = `Pagina ${pageNumber}`;
-            input.className = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30';
-            field.append(label, input);
-            pageNamesList.append(field);
-        }
-    };
-
-    if (existingPdfUrl) {
-        status.textContent = status.dataset.loadingMessage;
-        pdfProcessingPromise = Promise.all([
-            import('pdfjs-dist'),
-            import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-        ]).then(async ([pdfjs, worker]) => {
-            pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-            const loadingTask = pdfjs.getDocument({ url: existingPdfUrl });
-            const pdf = await loadingTask.promise;
-
-            try {
-                if (!selectedFile) {
-                    renderPageNames(pdf.numPages, initialPageNames);
-                    initialPageNames = {};
-                    status.textContent = status.dataset.existingReadyMessage;
-                }
-
-                return true;
-            } finally {
-                await loadingTask.destroy();
-            }
-        }).catch((error) => {
-            console.warn('Could not read the existing PDF page names.', error);
-            if (!selectedFile) {
-                status.textContent = status.dataset.previewErrorMessage;
-            }
-
-            return false;
-        });
-    }
 
     pdfInput.addEventListener('change', () => {
         selectedFile = pdfInput.files[0] ?? null;
         const file = selectedFile;
         thumbnailInput.value = '';
-        pageNamesList.replaceChildren();
         status.textContent = status.dataset.emptyMessage;
 
         if (!file) {
@@ -352,14 +290,11 @@ const initializePdfUpload = () => {
         ]).then(async ([pdfjs, worker]) => {
             pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
-            const { pageCount, thumbnail } = await inspectPdfFile(file, pdfjs, coverInput.files.length === 0);
+            const { thumbnail } = await inspectPdfFile(file, pdfjs, coverInput.files.length === 0);
 
             if (pdfInput.files[0] !== file) {
                 return false;
             }
-
-            renderPageNames(pageCount, initialPageNames);
-            initialPageNames = {};
 
             if (thumbnail && coverInput.files.length === 0) {
                 const transfer = new DataTransfer();
@@ -373,7 +308,7 @@ const initializePdfUpload = () => {
 
             return true;
         }).catch((error) => {
-            console.warn('Could not read the PDF for page names and cover preview.', error);
+            console.warn('Could not read the PDF for the cover preview.', error);
             if (pdfInput.files[0] === file) {
                 status.textContent = status.dataset.previewErrorMessage;
             }
@@ -462,7 +397,6 @@ const renderPdfViewer = async (viewer, pdfjs) => {
         const pdf = await pdfjs.getDocument({ url: pdfUrl }).promise;
         const errorMessage = viewer.querySelector('[data-pdf-error]');
         const pageLinks = viewer.closest('section')?.querySelector('[data-pdf-pages]');
-        const pageNames = pageLinks ? JSON.parse(pageLinks.dataset.pageNames || '{}') : {};
         const fragment = document.createDocumentFragment();
         const pages = [];
         const watermarkDateTime = new Intl.DateTimeFormat('nl-NL', {
@@ -486,67 +420,140 @@ const renderPdfViewer = async (viewer, pdfjs) => {
                 pageLink.href = `#pdf-page-${pageNumber}`;
                 pageLink.dataset.pdfPage = String(pageNumber);
                 pageLink.className = 'w-full rounded-md px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-                pageLink.textContent = pageNames[String(pageNumber)]?.trim()
-                    || pageLinks.dataset.pageLabel.replace('__page__', pageNumber);
+                pageLink.textContent = pageLinks.dataset.pageLabel.replace('__page__', pageNumber);
                 pageLinks.append(pageLink);
             }
         }
 
         viewer.insertBefore(fragment, errorMessage);
 
+        pdf.getOutline().then(async (outline) => {
+            if (pageLinks && outline?.length) {
+                pageLinks.replaceChildren(await renderPdfOutline(pdf, outline));
+            }
+        }).catch((error) => console.warn('Could not read the PDF bookmarks.', error));
+
+        const getScale = (page) => Math.min(viewer.clientWidth - 32, 1000) / page.view[2];
+        const setPageSize = (pageData) => {
+            const baseViewport = pageData.page.getViewport({ scale: 1 });
+            pageData.scale = getScale(pageData.page);
+            pageData.canvas.style.width = `${Math.floor(baseViewport.width * pageData.scale)}px`;
+            pageData.canvas.style.height = `${Math.floor(baseViewport.height * pageData.scale)}px`;
+        };
+
+        // Measure every page first, so the scroll height is right before anything is drawn.
         for (const pageData of pages) {
-            const { pageNumber, pageContainer, canvas } = pageData;
-            const page = await pdf.getPage(pageNumber);
-            let textContent;
+            pageData.page = await pdf.getPage(pageData.pageNumber);
+            setPageSize(pageData);
 
             if (searchEnabled) {
-                textContent = await page.getTextContent();
-                pageData.searchItems = textContent.items
+                pageData.textContent = await pageData.page.getTextContent();
+                pageData.searchItems = pageData.textContent.items
                     .map((item) => ('str' in item ? item.str : ''))
                     .filter(Boolean);
                 pageData.text = createPdfSearchIndex(pageData.searchItems).text;
             }
+        }
 
-            const baseViewport = page.getViewport({ scale: 1 });
-            const maxWidth = Math.min(viewer.clientWidth - 32, 1000);
-            const scale = maxWidth / baseViewport.width;
-            const outputScale = window.devicePixelRatio || 1;
-            const viewport = page.getViewport({ scale: scale * outputScale });
-            const context = canvas.getContext('2d');
+        // Only pages near the visible area are drawn; pages far away release their canvas memory.
+        const renderPage = async (pageData) => {
+            const { page, pageContainer, canvas, scale } = pageData;
+            const viewport = page.getViewport({ scale: scale * (window.devicePixelRatio || 1) });
 
+            pageData.rendering = true;
             canvas.width = Math.floor(viewport.width);
             canvas.height = Math.floor(viewport.height);
-            canvas.style.width = `${Math.floor(baseViewport.width * scale)}px`;
-            canvas.style.height = `${Math.floor(baseViewport.height * scale)}px`;
 
-            await page.render({
-                canvas,
-                canvasContext: context,
-                viewport,
-                background: 'rgb(255, 255, 255)',
-            }).promise;
+            try {
+                await page.render({
+                    canvas,
+                    canvasContext: canvas.getContext('2d'),
+                    viewport,
+                    background: 'rgb(255, 255, 255)',
+                }).promise;
 
-            addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
+                addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
 
-            if (searchEnabled) {
-                const textLayerContainer = document.createElement('div');
-                const textLayerViewport = page.getViewport({ scale });
-                textLayerContainer.className = 'textLayer';
-                textLayerContainer.style.setProperty('--total-scale-factor', String(scale));
-                pageContainer.append(textLayerContainer);
+                if (searchEnabled && pageData.textDivs.length === 0) {
+                    const textLayerContainer = document.createElement('div');
+                    textLayerContainer.className = 'textLayer';
+                    textLayerContainer.style.setProperty('--total-scale-factor', String(scale));
+                    pageContainer.append(textLayerContainer);
 
-                const textLayer = new pdfjs.TextLayer({
-                    textContentSource: textContent,
-                    container: textLayerContainer,
-                    viewport: textLayerViewport,
-                });
+                    const textLayer = new pdfjs.TextLayer({
+                        textContentSource: pageData.textContent,
+                        container: textLayerContainer,
+                        viewport: page.getViewport({ scale }),
+                    });
 
-                await textLayer.render();
-                pageData.searchItems = textLayer.textContentItemsStr;
-                pageData.textDivs = textLayer.textDivs;
-                pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+                    await textLayer.render();
+                    pageData.searchItems = textLayer.textContentItemsStr;
+                    pageData.textDivs = textLayer.textDivs;
+                    pageData.text = createPdfSearchIndex(pageData.searchItems).text;
+                    highlightPdfText(pageData, viewer.dataset.pdfSearchQuery || '');
+                }
+            } finally {
+                pageData.rendering = false;
             }
-        }
+
+            if (pageData.scale !== scale) {
+                pageContainer.querySelector('.textLayer')?.remove();
+                pageData.textDivs = [];
+            }
+
+            if (!pageData.visible) {
+                canvas.width = 0;
+            } else if (pageData.scale !== scale) {
+                renderPage(pageData);
+            }
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                const pageData = pages[Number(entry.target.dataset.pageIndex)];
+                pageData.visible = entry.isIntersecting;
+
+                if (pageData.rendering) {
+                    continue;
+                }
+
+                if (entry.isIntersecting && pageData.canvas.width === 0) {
+                    renderPage(pageData);
+                } else if (!entry.isIntersecting) {
+                    pageData.canvas.width = 0;
+                }
+            }
+        }, { root: viewer, rootMargin: '150% 0px' });
+
+        pages.forEach((pageData, index) => {
+            pageData.canvas.width = 0;
+            pageData.pageContainer.dataset.pageIndex = String(index);
+            observer.observe(pageData.pageContainer);
+        });
+
+        // When the window gets wider or narrower, scale the pages along and redraw the visible ones.
+        let viewerWidth = viewer.clientWidth;
+        new ResizeObserver(() => {
+            if (viewer.clientWidth === viewerWidth) {
+                return;
+            }
+
+            viewerWidth = viewer.clientWidth;
+
+            for (const pageData of pages) {
+                setPageSize(pageData);
+                pageData.pageContainer.querySelector('.textLayer')?.remove();
+                pageData.textDivs = [];
+
+                if (!pageData.rendering) {
+                    pageData.canvas.width = 0;
+
+                    if (pageData.visible) {
+                        renderPage(pageData);
+                    }
+                }
+            }
+        }).observe(viewer);
 
         initializePdfSearch(viewer, pages);
         viewer.querySelector('[data-pdf-fallback]')?.remove();
@@ -594,6 +601,7 @@ const initializePdfSearch = (viewer, pages) => {
 
     const updateSearch = () => {
         const query = input.value.trim().replace(/\s+/g, ' ').toLowerCase();
+        viewer.dataset.pdfSearchQuery = query;
         pages.forEach((page) => highlightPdfText(page, query));
         matchingPages = query
             ? pages.filter(({ text }) => text.toLowerCase().includes(query)).map(({ pageNumber }) => pageNumber)
@@ -621,6 +629,60 @@ const initializePdfSearch = (viewer, pages) => {
     previousButton.addEventListener('click', () => showResult(currentResult - 1));
     nextButton.addEventListener('click', () => showResult(currentResult + 1));
     updateSearch();
+};
+
+// The PDF's bookmarks (the headings from Word) as a list; headings with subheadings can be expanded.
+const renderPdfOutline = async (pdf, items) => {
+    const list = document.createElement('ul');
+
+    for (const { title, dest, items: children } of items) {
+        const item = document.createElement('li');
+        const row = document.createElement('div');
+        const link = document.createElement('a');
+
+        try {
+            const target = typeof dest === 'string' ? await pdf.getDestination(dest) : dest;
+            const pageNumber = (await pdf.getPageIndex(target[0])) + 1;
+            const [, bottom, , top] = (await pdf.getPage(pageNumber)).view;
+
+            link.href = `#pdf-page-${pageNumber}`;
+            link.dataset.pdfPage = String(pageNumber);
+            link.dataset.pdfY = target[1]?.name === 'XYZ' && target[3] !== null ? (top - target[3]) / (top - bottom) : '';
+        } catch {
+            // A bookmark without a destination in this document stays as plain text.
+        }
+
+        link.textContent = title;
+        link.className = 'min-w-0 flex-1 rounded-md px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200';
+        row.className = 'flex items-start';
+        row.append(link);
+        item.append(row);
+        list.append(item);
+
+        if (children.length === 0) {
+            row.insertAdjacentHTML('afterbegin', '<span class="size-7 shrink-0"></span>');
+            continue;
+        }
+
+        const sublist = await renderPdfOutline(pdf, children);
+        const button = document.createElement('button');
+
+        sublist.className = 'ms-3 border-s border-zinc-200 ps-1';
+        sublist.hidden = true;
+        button.type = 'button';
+        button.textContent = '▸';
+        button.className = 'size-7 shrink-0 rounded-md text-zinc-500 hover:bg-zinc-200 aria-expanded:rotate-90';
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', `Subkoppen van ${title}`);
+        button.addEventListener('click', () => {
+            sublist.hidden = !sublist.hidden;
+            button.setAttribute('aria-expanded', String(!sublist.hidden));
+        });
+        row.prepend(button);
+        item.append(sublist);
+    }
+
+    return list;
 };
 
 const initializePdfViewers = async () => {
@@ -674,7 +736,7 @@ const initializePdfCovers = async () => {
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
         for (const canvas of covers) {
-            const loadingTask = pdfjs.getDocument({ url: canvas.dataset.pdfCover });
+            const loadingTask = pdfjs.getDocument({ url: canvas.dataset.pdfCover, disableAutoFetch: true, disableStream: true });
             const pdf = await loadingTask.promise;
 
             try {
@@ -730,7 +792,7 @@ document.addEventListener('click', (event) => {
 
     event.preventDefault();
     history.replaceState(null, '', link.getAttribute('href'));
-    viewer.scrollTo({ top: page.offsetTop, behavior: 'smooth' });
+    viewer.scrollTo({ top: page.offsetTop + (Number(link.dataset.pdfY) || 0) * page.offsetHeight, behavior: 'smooth' });
 });
 
 document.addEventListener('DOMContentLoaded', initializePdfViewers);

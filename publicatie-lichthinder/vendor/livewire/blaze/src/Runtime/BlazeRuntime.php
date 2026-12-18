@@ -2,13 +2,16 @@
 
 namespace Livewire\Blaze\Runtime;
 
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Compilers\Compiler;
+use Illuminate\View\ComponentAttributeBag;
 use Livewire\Blaze\BladeService;
+use Livewire\Blaze\FrontMatter;
 use Livewire\Blaze\Support\Directives;
 use Livewire\Blaze\Support\Utils;
 use Livewire\Blaze\Debugger\Debugger;
@@ -45,13 +48,19 @@ class BlazeRuntime
     }
 
     /**
-     * Compile a component if needed.
+     * Compile a component if needed and return its compiled path.
+     *
+     * @param  string|null  $compiledPath  @deprecated Kept for compatibility with previously compiled views. No longer used.
      */
-    public function compile(string $path, string $compiledPath): void
+    public function compile(string $path, ?string $compiledPath = null): string
     {
-        if (! file_exists($compiledPath) || filemtime($path) >= filemtime($compiledPath)) {
+        $compiled = $this->compiler->getCompiledPath($path);
+
+        if (! file_exists($compiled) || filemtime($path) >= filemtime($compiled) || ! (new FrontMatter)->isCurrentVersion($compiled)) {
             $this->compiler->compile($path);
         }
+
+        return $compiled;
     }
 
     /**
@@ -71,9 +80,7 @@ class BlazeRuntime
             return;
         }
 
-        $this->compile($path, $compiledPath);
-
-        require $compiledPath;
+        require $this->compile($path);
 
         $this->required[$compiledPath] = true;
     }
@@ -98,12 +105,9 @@ class BlazeRuntime
         }
 
         $hash = Utils::hash($path);
-        $compiled = $this->getCompiledPath().'/'.$hash.'.php';
 
-        if (! function_exists(($this->folding ? '__' : '_') . basename($compiled, '.php'))) {
-            $this->compile($path, $compiled);
-
-            require $compiled;
+        if (! function_exists(($this->folding ? '__' : '_') . $hash)) {
+            require $this->compile($path);
         }
 
         return $hash;
@@ -158,17 +162,54 @@ class BlazeRuntime
     }
 
     /**
-    * Revert escaping of data passed through attributes.
-    */
-    public function unescapeAttributes($data): array
+     * Escape an attribute value like Blade, while folding.
+     *
+     * Escaping leaves a placeholder unchanged, so a PROP placeholder, which is restored raw,
+     * is turned into an ATTR placeholder of the same attribute, which is restored escaped.
+     *
+     * @see \Livewire\Blaze\BladeRenderer::render()
+     */
+    public static function sanitizeFoldedAttribute(mixed $value): mixed
     {
-        $result = [];
+        $sanitized = BladeCompiler::sanitizeComponentAttribute($value);
 
-        foreach ($data as $key => $value) {
-            $result[$key] = is_string($value) ? htmlspecialchars_decode($value, ENT_QUOTES) : $value;
+        // Like Blade, trusted HTML stays unescaped, so its placeholder stays raw
+        if ($value instanceof Htmlable || ! is_string($sanitized)) {
+            return $sanitized;
         }
 
-        return $result;
+        return str_replace('BLAZE_PLACEHOLDER_PROP_', 'BLAZE_PLACEHOLDER_ATTR_', $sanitized);
+    }
+
+    /**
+     * Merge an attribute bag passed with :attributes into the component's own attributes.
+     *
+     * A value that's not a bag stays an attribute and is escaped like any other bound value.
+     *
+     * @see \Illuminate\View\ComponentAttributeBag::setAttributes()
+     */
+    public function mergeAttributes(array $attributes): array
+    {
+        $parent = $attributes['attributes'] ?? null;
+
+        if (! $parent instanceof ComponentAttributeBag) {
+            $attributes['attributes'] = $this->folding
+                ? static::sanitizeFoldedAttribute($parent)
+                : BladeCompiler::sanitizeComponentAttribute($parent);
+
+            return $attributes;
+        }
+
+        unset($attributes['attributes']);
+
+        $parentAttributes = $parent->getAttributes();
+
+        // Merging into no attributes only changes class and style, so skip it when there are none.
+        if ($attributes === [] && ! array_key_exists('class', $parentAttributes) && ! array_key_exists('style', $parentAttributes)) {
+            return $parentAttributes;
+        }
+
+        return $parent->merge($attributes, false)->getAttributes();
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\UpdateUserApproval;
 use App\Models\User;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
@@ -143,7 +144,7 @@ class UserManagement extends Component
                     ->lockForUpdate()
                     ->get(['id']);
 
-                if ($user->is((auth()->user())) || $admins->count() <= 1) {
+                if ($admins->count() <= 1) {
                     $this->addError("roles.{$userId}", __('Je kunt jezelf niet degraderen en de laatste beheerder niet verwijderen.'));
 
                     return false;
@@ -179,7 +180,7 @@ class UserManagement extends Component
         ]);
         $approval = $validated['approvals'][$userId];
 
-        $this->resetValidation("approval.{$userId}");
+        $this->resetValidation("approvals.{$userId}");
 
         if ($approval === $user->approval_status) {
             return;
@@ -229,7 +230,7 @@ class UserManagement extends Component
                 unset($this->approvals[$this->pendingApprovalUserId]);
             }
 
-            $this->resetValidation("approval.{$this->pendingApprovalUserId}");
+            $this->resetValidation("approvals.{$this->pendingApprovalUserId}");
         }
 
         $this->pendingApprovalUserId = null;
@@ -242,7 +243,7 @@ class UserManagement extends Component
 
         if ($user->is(auth()->user())) {
             $this->approvals[$userId] = $user->approval_status;
-            $this->addError("approval.{$userId}", __('Je kunt je eigen goedkeuringsstatus niet aanpassen.'));
+            $this->addError("approvals.{$userId}", __('Je kunt je eigen goedkeuringsstatus niet aanpassen.'));
 
             return false;
         }
@@ -252,13 +253,13 @@ class UserManagement extends Component
         if ($updated === true) {
             $this->dispatch('approval-updated');
         } elseif ($updated === null && auth()->id() === $userId && $approval !== User::APPROVAL_APPROVED) {
-            $this->addError("approval.{$userId}", __('Je kunt je eigen goedkeuring niet intrekken.'));
+            $this->addError("approvals.{$userId}", __('Je kunt je eigen goedkeuring niet intrekken.'));
         }
 
         return $updated !== null;
     }
 
-    public function render()
+    public function render(): View
     {
         $users = User::query()
             ->select(['id', 'name', 'email', 'role', 'approval_status', 'created_at'])
@@ -270,17 +271,16 @@ class UserManagement extends Component
             $this->approvals[$user->id] ??= $user->approval_status;
         }
 
+        $selectedUsers = User::query()
+            ->whereKey(array_filter([$this->editingUserId, $this->pendingRoleUserId, $this->pendingApprovalUserId]))
+            ->get()
+            ->keyBy('id');
+
         return view('livewire.admin.user-management', [
             'users' => $users,
-            'editingUser' => $this->editingUserId === null
-                ? null
-                : User::query()->find($this->editingUserId),
-            'pendingRoleUser' => $this->pendingRoleUserId === null
-                ? null
-                : User::query()->find($this->pendingRoleUserId),
-            'pendingApprovalUser' => $this->pendingApprovalUserId === null
-                ? null
-                : User::query()->find($this->pendingApprovalUserId),
+            'editingUser' => $selectedUsers->get($this->editingUserId ?? 0),
+            'pendingRoleUser' => $selectedUsers->get($this->pendingRoleUserId ?? 0),
+            'pendingApprovalUser' => $selectedUsers->get($this->pendingApprovalUserId ?? 0),
         ]);
     }
 }

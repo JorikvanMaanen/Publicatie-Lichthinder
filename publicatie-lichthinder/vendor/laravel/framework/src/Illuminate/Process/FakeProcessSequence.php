@@ -5,6 +5,10 @@ namespace Illuminate\Process;
 use Illuminate\Contracts\Process\ProcessResult as ProcessResultContract;
 use OutOfBoundsException;
 
+use function count;
+use function is_array;
+use function is_string;
+
 class FakeProcessSequence
 {
     /**
@@ -24,14 +28,12 @@ class FakeProcessSequence
     /**
      * The response that should be returned when the sequence is empty.
      *
-     * @var \Illuminate\Contracts\Process\ProcessResult|\Illuminate\Process\FakeProcessDescription
+     * @var \Illuminate\Contracts\Process\ProcessResult|\Illuminate\Process\FakeProcessDescription|null
      */
     protected $emptyProcess;
 
     /**
      * Create a new fake process sequence instance.
-     *
-     * @param  array  $processes
      */
     public function __construct(array $processes = [])
     {

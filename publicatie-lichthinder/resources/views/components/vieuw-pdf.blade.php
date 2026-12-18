@@ -1,7 +1,6 @@
 @props([
     'title',
     'pdfUrl',
-    'pageNames' => [],
     'restrictPdfInteraction' => false,
     'searchable' => false,
 ])
@@ -17,7 +16,6 @@
         <nav
             data-pdf-pages
             data-page-label="{{ __('Pagina :page', ['page' => '__page__']) }}"
-            data-page-names="{{ json_encode($pageNames, JSON_HEX_APOS | JSON_HEX_QUOT) }}"
             aria-label="{{ __('Navigatie door :title', ['title' => $title]) }}"
             class="flex flex-col gap-1"
         ></nav>

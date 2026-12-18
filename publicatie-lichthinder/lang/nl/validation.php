@@ -7,6 +7,8 @@ return [
     'current_password' => 'Het wachtwoord is onjuist.',
     'email' => 'Vul een geldig e-mailadres in.',
     'exists' => 'De geselecteerde :attribute is ongeldig.',
+    'file' => ':attribute moet een bestand zijn.',
+    'image' => ':attribute moet een afbeelding zijn.',
     'in' => 'De geselecteerde :attribute is ongeldig.',
     'lowercase' => ':attribute moet kleine letters bevatten.',
     'max' => [
@@ -15,6 +17,8 @@ return [
         'numeric' => ':attribute mag niet hoger zijn dan :max.',
         'string' => ':attribute mag niet langer zijn dan :max tekens.',
     ],
+    'mimes' => ':attribute moet een bestand zijn van het type: :values.',
+    'mimetypes' => ':attribute moet een bestand zijn van het type: :values.',
     'min' => [
         'array' => ':attribute moet minstens :min items bevatten.',
         'file' => ':attribute moet minstens :min kilobytes groot zijn.',
@@ -34,11 +38,15 @@ return [
     'same' => ':attribute moet overeenkomen met :other.',
     'string' => ':attribute moet tekst zijn.',
     'unique' => 'Deze :attribute is al in gebruik.',
+    'uploaded' => 'Het uploaden van :attribute is mislukt.',
     'attributes' => [
         'current_password' => 'huidige wachtwoord',
         'email' => 'e-mailadres',
         'name' => 'naam',
         'password' => 'wachtwoord',
         'password_confirmation' => 'wachtwoordbevestiging',
+        'pdf' => 'PDF',
+        'cover' => 'voorpagina-afbeelding',
+        'thumbnail' => 'automatische voorpagina',
     ],
 ];

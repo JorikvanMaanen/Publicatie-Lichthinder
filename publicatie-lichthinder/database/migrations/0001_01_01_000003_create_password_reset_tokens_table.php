@@ -8,6 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Existing databases already have this table from an earlier version of this migration.
+        if (Schema::hasTable('password_reset_tokens')) {
+            return;
+        }
+
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');

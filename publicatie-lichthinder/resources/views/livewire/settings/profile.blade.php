@@ -13,5 +13,13 @@
                 <flux:button variant="primary" type="submit">{{ __('Save') }}</flux:button>
             </div>
         </form>
+
+        @if ($pendingEmail)
+            <form wire:submit="confirmEmailChange" class="my-6 w-full space-y-6">
+                <flux:input wire:model="code" :label="'Code verstuurd naar '.$pendingEmail" type="text" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" />
+
+                <flux:button variant="primary" type="submit">Bevestig e-mailadres</flux:button>
+            </form>
+        @endif
     </x-settings.layout>
 </section>

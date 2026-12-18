@@ -9,13 +9,16 @@ use Illuminate\Http\Resources\Json\ResourceCollection;
 use LogicException;
 use ReflectionClass;
 
+use function is_object;
+use function is_string;
+use function sprintf;
+
 trait TransformsToResourceCollection
 {
     /**
      * Create a new resource collection instance for the given resource.
      *
      * @param  class-string<\Illuminate\Http\Resources\Json\JsonResource>|null  $resourceClass
-     * @return \Illuminate\Http\Resources\Json\ResourceCollection
      *
      * @throws \Throwable
      */
@@ -31,8 +34,6 @@ trait TransformsToResourceCollection
     /**
      * Guess the resource collection for the items.
      *
-     * @return \Illuminate\Http\Resources\Json\ResourceCollection
-     *
      * @throws \Throwable
      */
     protected function guessResourceCollection(): ResourceCollection
@@ -41,14 +42,14 @@ trait TransformsToResourceCollection
             return new ResourceCollection($this);
         }
 
-        $model = $this->items[0] ?? null;
+        $model = $this->first();
 
         if (! is_object($model)) {
             throw new LogicException('Resource collection guesser expects the collection to contain objects.');
         }
 
         /** @var class-string<Model> $className */
-        $className = get_class($model);
+        $className = $model::class;
 
         if (! method_exists($className, 'guessResourceName')) {
             throw new LogicException(sprintf('Expected class %s to implement guessResourceName method. Make sure the model uses the TransformsToResource trait.', $className));

@@ -54,7 +54,8 @@ class FortifyServiceProvider extends ServiceProvider
 
             $user = User::where('email', $email)->first();
 
-            if (! $user || ! Hash::check($password, $user->password)) {
+            // Also check a password without an account, so the response time does not reveal which accounts exist.
+            if (! Hash::check($password, $user->password ?? '$2y$12$'.str_repeat('a', 53)) || ! $user) {
                 return null;
             }
 
@@ -86,7 +87,6 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn () => view('livewire.auth.login'));
-        Fortify::verifyEmailView(fn () => view('livewire.auth.verify-email'));
         Fortify::confirmPasswordView(fn () => view('livewire.auth.confirm-password'));
         Fortify::registerView(fn () => view('livewire.auth.register'));
         Fortify::resetPasswordView(fn () => view('livewire.auth.reset-password'));

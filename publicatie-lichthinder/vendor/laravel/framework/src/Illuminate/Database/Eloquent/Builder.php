@@ -6,11 +6,13 @@ use BadMethodCallException;
 use Closure;
 use Exception;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Contracts\Database\Eloquent\SupportsPartialRelations;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Concerns\BuildsQueries;
 use Illuminate\Database\Eloquent\Concerns\QueriesRelationships;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\RecordsNotFoundException;
@@ -23,6 +25,20 @@ use Illuminate\Support\Traits\ForwardsCalls;
 use ReflectionClass;
 use ReflectionMethod;
 use SortDirection;
+
+use function array_key_exists;
+use function array_slice;
+use function call_user_func;
+use function count;
+use function func_get_args;
+use function func_num_args;
+use function Illuminate\Support\enum_value;
+use function in_array;
+use function is_array;
+use function is_null;
+use function is_object;
+use function is_string;
+use function strlen;
 
 /**
  * @template TModel of \Illuminate\Database\Eloquent\Model
@@ -180,7 +196,6 @@ class Builder implements BuilderContract
     /**
      * Create and return an un-saved model instance.
      *
-     * @param  array  $attributes
      * @return TModel
      */
     public function make(array $attributes = [])
@@ -215,7 +230,7 @@ class Builder implements BuilderContract
     public function withoutGlobalScope($scope)
     {
         if (is_object($scope)) {
-            $scope = get_class($scope);
+            $scope = $scope::class;
         }
 
         unset($this->scopes[$scope]);
@@ -228,7 +243,6 @@ class Builder implements BuilderContract
     /**
      * Remove all or passed registered global scopes.
      *
-     * @param  array|null  $scopes
      * @return $this
      */
     public function withoutGlobalScopes(?array $scopes = null)
@@ -247,7 +261,6 @@ class Builder implements BuilderContract
     /**
      * Remove all global scopes except the given scopes.
      *
-     * @param  array  $scopes
      * @return $this
      */
     public function withoutGlobalScopesExcept(array $scopes = [])
@@ -433,6 +446,16 @@ class Builder implements BuilderContract
      */
     public function whereNot($column, $operator = null, $value = null, $boolean = 'and')
     {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
+        if (is_array($column)) {
+            $this->query->whereNot($column, $operator, $value, $boolean);
+
+            return $this;
+        }
+
         return $this->where($column, $operator, $value, $boolean.' not');
     }
 
@@ -446,19 +469,27 @@ class Builder implements BuilderContract
      */
     public function orWhereNot($column, $operator = null, $value = null)
     {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
         return $this->whereNot($column, $operator, $value, 'or');
     }
 
     /**
      * Add an "order by" clause for a timestamp to the query.
      *
-     * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  string|\Illuminate\Contracts\Database\Query\Expression|null  $column
      * @return $this
      */
     public function latest($column = null)
     {
         if (is_null($column)) {
             $column = $this->model->getCreatedAtColumn() ?? 'created_at';
+
+            if (! empty($this->query->joins) && empty($this->query->unions) && is_string($this->query->from)) {
+                $column = $this->qualifyColumn($column);
+            }
         }
 
         $this->query->latest($column);
@@ -469,13 +500,17 @@ class Builder implements BuilderContract
     /**
      * Add an "order by" clause for a timestamp to the query.
      *
-     * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  string|\Illuminate\Contracts\Database\Query\Expression|null  $column
      * @return $this
      */
     public function oldest($column = null)
     {
         if (is_null($column)) {
             $column = $this->model->getCreatedAtColumn() ?? 'created_at';
+
+            if (! empty($this->query->joins) && empty($this->query->unions) && is_string($this->query->from)) {
+                $column = $this->qualifyColumn($column);
+            }
         }
 
         $this->query->oldest($column);
@@ -486,7 +521,6 @@ class Builder implements BuilderContract
     /**
      * Create a collection of models from plain arrays.
      *
-     * @param  array  $items
      * @return \Illuminate\Database\Eloquent\Collection<int, TModel>
      */
     public function hydrate(array $items)
@@ -553,7 +587,7 @@ class Builder implements BuilderContract
             $values = [$values];
         }
 
-        $this->model::unguarded(function () use (&$values) {
+        $this->model::unguarded(function () use (&$values): void {
             foreach ($values as $key => $rowValues) {
                 $values[$key] = tap(
                     $this->newModelInstance($rowValues),
@@ -644,9 +678,11 @@ class Builder implements BuilderContract
         $id = $id instanceof Arrayable ? $id->toArray() : $id;
 
         if (is_array($id)) {
+            $id = array_map(enum_value(...), $id);
+
             if (count($result) !== count(array_unique($id))) {
                 throw (new ModelNotFoundException)->setModel(
-                    get_class($this->model), array_diff($id, $result->modelKeys())
+                    $this->model::class, array_diff($id, $result->modelKeys())
                 );
             }
 
@@ -655,7 +691,7 @@ class Builder implements BuilderContract
 
         if (is_null($result)) {
             throw (new ModelNotFoundException)->setModel(
-                get_class($this->model), $id
+                $this->model::class, $id
             );
         }
 
@@ -710,7 +746,6 @@ class Builder implements BuilderContract
     /**
      * Get the first record matching the attributes or instantiate it.
      *
-     * @param  array  $attributes
      * @param  (\Closure(): array)|array  $values
      * @return TModel
      */
@@ -726,7 +761,6 @@ class Builder implements BuilderContract
     /**
      * Get the first record matching the attributes. If the record is not found, create it.
      *
-     * @param  array  $attributes
      * @param  (\Closure(): array)|array  $values
      * @return TModel
      */
@@ -742,7 +776,6 @@ class Builder implements BuilderContract
     /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
      *
-     * @param  array  $attributes
      * @param  (\Closure(): array)|array  $values
      * @return TModel
      *
@@ -760,13 +793,12 @@ class Builder implements BuilderContract
     /**
      * Create or update a record matching the attributes, and fill it with values.
      *
-     * @param  array  $attributes
      * @param  (\Closure(): array)|array  $values
      * @return TModel
      */
     public function updateOrCreate(array $attributes, Closure|array $values = [])
     {
-        return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
+        return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values): void {
             if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values))->save();
             }
@@ -776,16 +808,13 @@ class Builder implements BuilderContract
     /**
      * Create a record matching the attributes, or increment the existing record.
      *
-     * @param  array  $attributes
-     * @param  string  $column
      * @param  int|float  $default
      * @param  int|float  $step
-     * @param  array  $extra
      * @return TModel
      */
     public function incrementOrCreate(array $attributes, string $column = 'count', $default = 1, $step = 1, array $extra = [])
     {
-        return tap($this->firstOrCreate($attributes, [$column => $default]), function ($instance) use ($column, $step, $extra) {
+        return tap($this->firstOrCreate($attributes, array_merge($extra, [$column => $default])), function ($instance) use ($column, $step, $extra): void {
             if (! $instance->wasRecentlyCreated) {
                 $instance->increment($column, $step, $extra);
             }
@@ -806,7 +835,7 @@ class Builder implements BuilderContract
             return $model;
         }
 
-        throw (new ModelNotFoundException)->setModel(get_class($this->model));
+        throw (new ModelNotFoundException)->setModel($this->model::class);
     }
 
     /**
@@ -847,7 +876,7 @@ class Builder implements BuilderContract
         try {
             return $this->baseSole($columns);
         } catch (RecordsNotFoundException) {
-            throw (new ModelNotFoundException)->setModel(get_class($this->model));
+            throw (new ModelNotFoundException)->setModel($this->model::class);
         }
     }
 
@@ -955,9 +984,7 @@ class Builder implements BuilderContract
     /**
      * Eagerly load the relationship on a set of models.
      *
-     * @param  array  $models
      * @param  string  $name
-     * @param  \Closure  $constraints
      * @return array
      */
     protected function eagerLoadRelation(array $models, $name, Closure $constraints)
@@ -1048,7 +1075,6 @@ class Builder implements BuilderContract
     /**
      * Register a closure to be invoked after the query is executed.
      *
-     * @param  \Closure  $callback
      * @return $this
      */
     public function afterQuery(Closure $callback)
@@ -1080,10 +1106,14 @@ class Builder implements BuilderContract
      */
     public function cursor()
     {
-        return $this->applyScopes()->query->cursor()->map(function ($record) {
-            $model = $this->newModelInstance()->newFromBuilder($record);
+        $instance = $this->newModelInstance();
 
-            return $this->applyAfterQueryCallbacks($this->newModelInstance()->newCollection([$model]))->first();
+        return $this->applyScopes()->query->cursor()->map(function ($record) use ($instance) {
+            $model = $instance->newFromBuilder($record);
+
+            $model->preventsLazyLoading = Model::preventsLazyLoading();
+
+            return $this->applyAfterQueryCallbacks($instance->newCollection([$model]))->first();
         })->reject(fn ($model) => is_null($model));
     }
 
@@ -1249,12 +1279,11 @@ class Builder implements BuilderContract
     /**
      * Save a new model and return the instance.
      *
-     * @param  array  $attributes
      * @return TModel
      */
     public function create(array $attributes = [])
     {
-        return tap($this->newModelInstance($attributes), function ($instance) {
+        return tap($this->newModelInstance($attributes), function ($instance): void {
             $instance->save();
         });
     }
@@ -1262,7 +1291,6 @@ class Builder implements BuilderContract
     /**
      * Save a new model and return the instance without raising model events.
      *
-     * @param  array  $attributes
      * @return TModel
      */
     public function createQuietly(array $attributes = [])
@@ -1273,20 +1301,18 @@ class Builder implements BuilderContract
     /**
      * Save a new model and return the instance. Allow mass-assignment.
      *
-     * @param  array  $attributes
      * @return TModel
      */
     public function forceCreate(array $attributes)
     {
         return $this->model::unguarded(function () use ($attributes) {
-            return $this->newModelInstance()->create($attributes);
+            return $this->newModelInstance()->create(array_merge($this->pendingAttributes, $attributes));
         });
     }
 
     /**
      * Save a new model instance with mass assignment without raising model events.
      *
-     * @param  array  $attributes
      * @return TModel
      */
     public function forceCreateQuietly(array $attributes = [])
@@ -1297,7 +1323,6 @@ class Builder implements BuilderContract
     /**
      * Update records in the database.
      *
-     * @param  array  $values
      * @return int
      */
     public function update(array $values)
@@ -1308,7 +1333,6 @@ class Builder implements BuilderContract
     /**
      * Insert new records or update the existing ones.
      *
-     * @param  array  $values
      * @param  array|string  $uniqueBy
      * @param  array|null  $update
      * @return int
@@ -1323,9 +1347,7 @@ class Builder implements BuilderContract
             $values = [$values];
         }
 
-        if (is_null($update)) {
-            $update = array_keys(array_first($values));
-        }
+        $update ??= array_keys(array_first($values));
 
         return $this->toBase()->upsert(
             $this->addTimestampsToUpsertValues($this->addUniqueIdsToUpsertValues($values)),
@@ -1345,7 +1367,7 @@ class Builder implements BuilderContract
         $time = $this->model->freshTimestamp();
 
         if ($column) {
-            $columns = (new BaseCollection(Arr::wrap($column)))->mapWithKeys(fn ($column) => [$column => $time])->all();
+            $columns = (new BaseCollection(Arr::wrap($column)))->mapWithKeys(fn ($column): array => [$column => $time])->all();
 
             return $this->toBase()->update($columns);
         }
@@ -1356,6 +1378,10 @@ class Builder implements BuilderContract
             return false;
         }
 
+        if (! empty($this->query->joins)) {
+            $column = $this->qualifyColumn($column);
+        }
+
         return $this->toBase()->update([$column => $time]);
     }
 
@@ -1364,7 +1390,6 @@ class Builder implements BuilderContract
      *
      * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  float|int  $amount
-     * @param  array  $extra
      * @return int
      */
     public function increment($column, $amount = 1, array $extra = [])
@@ -1379,7 +1404,6 @@ class Builder implements BuilderContract
      *
      * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  float|int  $amount
-     * @param  array  $extra
      * @return int
      */
     public function decrement($column, $amount = 1, array $extra = [])
@@ -1420,7 +1444,6 @@ class Builder implements BuilderContract
     /**
      * Add the "updated at" column to an array of values.
      *
-     * @param  array  $values
      * @return array
      */
     protected function addUpdatedAtColumn(array $values)
@@ -1462,7 +1485,6 @@ class Builder implements BuilderContract
     /**
      * Add unique IDs to the inserted values.
      *
-     * @param  array  $values
      * @return array
      */
     protected function addUniqueIdsToUpsertValues(array $values)
@@ -1485,7 +1507,6 @@ class Builder implements BuilderContract
     /**
      * Add timestamps to the inserted values.
      *
-     * @param  array  $values
      * @return array
      */
     protected function addTimestampsToUpsertValues(array $values)
@@ -1513,7 +1534,6 @@ class Builder implements BuilderContract
     /**
      * Add the "updated at" column to the updated columns.
      *
-     * @param  array  $update
      * @return array
      */
     protected function addUpdatedAtToUpsertColumns(array $update)
@@ -1526,7 +1546,7 @@ class Builder implements BuilderContract
 
         if (! is_null($column) &&
             ! array_key_exists($column, $update) &&
-            ! in_array($column, $update)) {
+            ! in_array($column, array_filter($update, is_int(...), ARRAY_FILTER_USE_KEY), true)) {
             $update[] = $column;
         }
 
@@ -1562,7 +1582,6 @@ class Builder implements BuilderContract
     /**
      * Register a replacement for the default delete function.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function onDelete(Closure $callback)
@@ -1595,7 +1614,7 @@ class Builder implements BuilderContract
             // If the scope key is an integer, then the scope was passed as the value and
             // the parameter list is empty, so we will format the scope name and these
             // parameters here. Then, we'll be ready to call the scope on the model.
-            if (is_int($scope)) {
+            if (\is_int($scope)) {
                 [$scope, $parameters] = [$parameters, []];
             }
 
@@ -1628,7 +1647,7 @@ class Builder implements BuilderContract
                 continue;
             }
 
-            $builder->callScope(function (self $builder) use ($scope) {
+            $builder->callScope(function (self $builder) use ($scope): void {
                 // If the scope is a Closure we will just go ahead and call the scope with the
                 // builder instance. The "callScope" method will properly group the clauses
                 // that are added to this query so "where" clauses maintain proper logic.
@@ -1651,8 +1670,6 @@ class Builder implements BuilderContract
     /**
      * Apply the given scope on the current builder instance.
      *
-     * @param  callable  $scope
-     * @param  array  $parameters
      * @return mixed
      */
     protected function callScope(callable $scope, array $parameters = [])
@@ -1681,7 +1698,6 @@ class Builder implements BuilderContract
      * Apply the given named scope on the current builder instance.
      *
      * @param  string  $scope
-     * @param  array  $parameters
      * @return mixed
      */
     protected function callNamedScope($scope, array $parameters = [])
@@ -1767,7 +1783,7 @@ class Builder implements BuilderContract
         if ($callback instanceof Closure) {
             $eagerLoad = $this->parseWithRelations([$relations => $callback]);
         } else {
-            $eagerLoad = $this->parseWithRelations(is_string($relations) ? func_get_args() : $relations);
+            $eagerLoad = $this->parseWithRelations(is_string($relations) ? array_filter(func_get_args()) : $relations);
         }
 
         $this->eagerLoad = array_merge($this->eagerLoad, $eagerLoad);
@@ -1821,7 +1837,6 @@ class Builder implements BuilderContract
     /**
      * Parse a list of relations into individuals.
      *
-     * @param  array  $relations
      * @return array
      */
     protected function parseWithRelations(array $relations)
@@ -1888,7 +1903,7 @@ class Builder implements BuilderContract
 
             $preparedRelationships[$prefix.$key] = $this->combineConstraints([
                 $value,
-                $preparedRelationships[$prefix.$key] ?? static function () {
+                $preparedRelationships[$prefix.$key] ?? static function (): void {
                     //
                 },
             ]);
@@ -1900,7 +1915,6 @@ class Builder implements BuilderContract
     /**
      * Combine an array of constraints into a single constraint.
      *
-     * @param  array  $constraints
      * @return \Closure
      */
     protected function combineConstraints(array $constraints)
@@ -1924,7 +1938,7 @@ class Builder implements BuilderContract
     {
         return str_contains($name, ':')
             ? $this->createSelectWithConstraint($name)
-            : [$name, static function () {
+            : [$name, static function (): void {
                 //
             }];
     }
@@ -1937,9 +1951,11 @@ class Builder implements BuilderContract
      */
     protected function createSelectWithConstraint($name)
     {
-        return [explode(':', $name)[0], static function ($query) use ($name) {
+        return [explode(':', $name)[0], static function ($query) use ($name): void {
             $query->select(array_map(static function ($column) use ($query) {
                 return $query instanceof BelongsToMany
+                    || $query instanceof HasOneOrManyThrough
+                    || ($query instanceof SupportsPartialRelations && $query->isOneOfMany())
                     ? $query->getRelated()->qualifyColumn($column)
                     : $column;
             }, explode(',', explode(':', $name)[1])));
@@ -1964,7 +1980,7 @@ class Builder implements BuilderContract
             $progress[] = $segment;
 
             if (! isset($results[$last = implode('.', $progress)])) {
-                $results[$last] = static function () {
+                $results[$last] = static function (): void {
                     //
                 };
             }
@@ -1978,7 +1994,6 @@ class Builder implements BuilderContract
      *
      * The given key / value pairs will also be added as where conditions to the query.
      *
-     * @param  \Illuminate\Contracts\Database\Query\Expression|array|string  $attributes
      * @param  mixed  $value
      * @param  bool  $asConditions
      * @return $this
@@ -2008,7 +2023,7 @@ class Builder implements BuilderContract
      */
     public function withCasts($casts)
     {
-        $this->model->mergeCasts($casts);
+        $this->model = (clone $this->model)->mergeCasts($casts);
 
         return $this;
     }
@@ -2086,7 +2101,6 @@ class Builder implements BuilderContract
     /**
      * Set the relationships being eagerly loaded.
      *
-     * @param  array  $eagerLoad
      * @return $this
      */
     public function setEagerLoads(array $eagerLoad)
@@ -2099,7 +2113,6 @@ class Builder implements BuilderContract
     /**
      * Indicate that the given relationships should not be eagerly loaded.
      *
-     * @param  array  $relations
      * @return $this
      */
     public function withoutEagerLoad(array $relations)
@@ -2410,7 +2423,6 @@ class Builder implements BuilderContract
     /**
      * Register a closure to be invoked on a clone.
      *
-     * @param  \Closure  $callback
      * @return $this
      */
     public function onClone(Closure $callback)

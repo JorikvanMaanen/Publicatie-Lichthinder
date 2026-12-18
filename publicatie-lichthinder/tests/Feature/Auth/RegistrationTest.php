@@ -194,6 +194,30 @@ class RegistrationTest extends TestCase
         $this->assertSame('Alexandra van Nieuw', $user->name);
     }
 
+    public function test_someone_else_cannot_replace_the_details_behind_a_pending_code(): void
+    {
+        Mail::fake();
+        $details = ['first_name' => 'Anna', 'last_name' => 'Jansen', 'company' => 'Licht BV', 'email' => 'anna@example.com'];
+
+        $this->post(route('register.store'), $details + ['password' => 'password', 'password_confirmation' => 'password']);
+        $code = null;
+        Mail::assertQueued(RegistrationVerificationCode::class, function (RegistrationVerificationCode $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+        $annaSession = session()->all();
+
+        // Another browser enters Anna's e-mail address with its own password.
+        $this->flushSession();
+        $this->post(route('register.store'), $details + ['password' => 'stolen-password', 'password_confirmation' => 'stolen-password']);
+
+        $this->withSession($annaSession)
+            ->post(route('register.verify.submit'), ['code' => $code])
+            ->assertSessionHasErrors('code');
+        $this->assertDatabaseMissing('users', ['email' => 'anna@example.com']);
+    }
+
     public function test_registration_email_uniqueness_is_case_insensitive(): void
     {
         Mail::fake();

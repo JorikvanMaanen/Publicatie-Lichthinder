@@ -92,6 +92,16 @@ class TemporaryUploadedFile extends UploadedFile
         try {
             // Avoid downloading the entire object when the temporary disk is remote...
             $contents = stream_get_contents($stream, 64 * 1024);
+
+            // MP3s can start with an ID3 tag (e.g. cover art) bigger than the sample, so read past it...
+            if (is_string($contents) && strlen($contents) >= 10 && str_starts_with($contents, 'ID3')) {
+                $tagSize = (ord($contents[6]) & 0x7F) << 21
+                    | (ord($contents[7]) & 0x7F) << 14
+                    | (ord($contents[8]) & 0x7F) << 7
+                    | (ord($contents[9]) & 0x7F);
+
+                $contents .= stream_get_contents($stream, min($tagSize, 8 * 1024 * 1024));
+            }
         } finally {
             fclose($stream);
         }
@@ -122,6 +132,11 @@ class TemporaryUploadedFile extends UploadedFile
     public function getClientOriginalName(): string
     {
         return $this->extractOriginalNameFromMetaFileData() ?? $this->extractOriginalNameFromFilePath($this->path);
+    }
+
+    public function getClientOriginalExtension(): string
+    {
+        return pathinfo($this->getClientOriginalName(), PATHINFO_EXTENSION);
     }
 
     public function dimensions()
@@ -203,19 +218,15 @@ class TemporaryUploadedFile extends UploadedFile
 
     public static function generateHashName($file)
     {
-        $hash = str()->random(40);
-        $extension = '.'.$file->getClientOriginalExtension();
-
-        return $hash.$extension;
+        return str()->random(40).'.bin';
     }
 
     public static function generateHashNameWithOriginalNameEmbedded($file)
     {
         $hash = str()->random(30);
         $meta = str('-meta'.base64_encode($file->getClientOriginalName()).'-')->replace('/', '_');
-        $extension = '.'.$file->getClientOriginalExtension();
 
-        return $hash.$meta.$extension;
+        return $hash.$meta.'.bin';
     }
 
     public function hashName($path = null)

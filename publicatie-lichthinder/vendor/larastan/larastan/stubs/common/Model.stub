@@ -4,8 +4,9 @@ namespace Illuminate\Database\Eloquent;
 
 /**
  * @implements \ArrayAccess<string, mixed>
+ * @implements \Illuminate\Contracts\Support\Arrayable<string, mixed>
  */
-abstract class Model implements \JsonSerializable, \ArrayAccess
+abstract class Model implements \ArrayAccess, \Illuminate\Contracts\Support\Arrayable, \JsonSerializable
 {
     /**
      * @var array<string, mixed>
@@ -50,7 +51,7 @@ abstract class Model implements \JsonSerializable, \ArrayAccess
     /**
      * Update the model in the database.
      *
-     * @param  array<model-property<static>, mixed>  $options
+     * @param  array{touch?: bool|null}  $options
      * @return bool
      */
     public function save(array $options = []);
@@ -63,6 +64,46 @@ abstract class Model implements \JsonSerializable, \ArrayAccess
      * @return bool
      */
     public function update(array $attributes = [], array $options = []);
+
+    /**
+     * Fill the model with an array of attributes.
+     *
+     * @param  array<model-property<static>, mixed>  $attributes
+     * @return $this
+     */
+    public function fill(array $attributes);
+
+    /**
+     * Fill the model with an array of attributes. Force mass assignment.
+     *
+     * @param  array<model-property<static>, mixed>  $attributes
+     * @return $this
+     */
+    public function forceFill(array $attributes);
+
+    /**
+     * Increment a column's value by a given amount.
+     *
+     * Returns false when an "updating" listener cancels the update.
+     *
+     * @param  string  $column
+     * @param  float|int  $amount
+     * @param  array<string, mixed>  $extra
+     * @return int|false
+     */
+    protected function increment($column, $amount = 1, array $extra = []);
+
+    /**
+     * Decrement a column's value by a given amount.
+     *
+     * Returns false when an "updating" listener cancels the update.
+     *
+     * @param  string  $column
+     * @param  float|int  $amount
+     * @param  array<string, mixed>  $extra
+     * @return int|false
+     */
+    protected function decrement($column, $amount = 1, array $extra = []);
 
     /** @return builder-of<static> */
     public static function query();
@@ -94,10 +135,33 @@ abstract class Model implements \JsonSerializable, \ArrayAccess
     /**
      * Begin querying a model with eager loading.
      *
-     * @param  string|array<int|string, (\Closure)|string|array<int|string, string>>  $relations
+     * @param  string|array<TRelation of int|string, (\Closure(relation-of<static, TRelation>): mixed)|string|array<mixed>>  $relations
      * @return builder-of<static>
      */
     public static function with($relations);
+
+    /**
+     * Convert the model instance to an array.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray();
+
+    /**
+     * Eager load relations on the model.
+     *
+     * @param  string|array<TRelation of int|string, (\Closure(relation-of<static, TRelation>): mixed)|string|array<mixed>>  $relations
+     * @return $this
+     */
+    public function load($relations);
+
+    /**
+     * Eager load relations on the model if they are not already eager loaded.
+     *
+     * @param  string|array<TRelation of int|string, (\Closure(relation-of<static, TRelation>): mixed)|string|array<mixed>>  $relations
+     * @return $this
+     */
+    public function loadMissing($relations);
 }
 
 /**

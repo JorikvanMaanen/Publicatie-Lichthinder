@@ -33,12 +33,10 @@ class PdfController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'pdf' => ['required', 'file', 'mimes:pdf'],
-            'page_names' => ['nullable', 'array'],
-            'page_names.*' => ['nullable', 'string', 'max:255'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
         ], [
-            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. Controleer of PHP of de webserver een uploadlimiet oplegt.',
+            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
         ]);
@@ -48,6 +46,10 @@ class PdfController extends Controller
         $thumbnailPath = $thumbnail?->store('pdf-thumbnails', 'local');
 
         if ($path === false || ($thumbnail !== null && $thumbnailPath === false)) {
+            if (is_string($path)) {
+                Storage::disk('local')->delete($path);
+            }
+
             throw new \RuntimeException('The PDF or its thumbnail could not be stored.');
         }
 
@@ -55,7 +57,6 @@ class PdfController extends Controller
             'name' => $validated['name'],
             'path' => $path,
             'thumbnail_path' => $thumbnailPath,
-            'page_names' => $validated['page_names'] ?? [],
         ]);
 
         return redirect()->route('home')->with('status', 'PDF toegevoegd.');
@@ -66,12 +67,10 @@ class PdfController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'pdf' => ['nullable', 'file', 'mimes:pdf'],
-            'page_names' => ['nullable', 'array'],
-            'page_names.*' => ['nullable', 'string', 'max:255'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
         ], [
-            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. Controleer of PHP of de webserver een uploadlimiet oplegt.',
+            'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
         ]);
@@ -98,7 +97,6 @@ class PdfController extends Controller
             'path' => $newPath ?? $oldPath,
             'thumbnail_path' => $newThumbnailPath
                 ?? ($newPath !== null ? null : $oldThumbnailPath),
-            'page_names' => $validated['page_names'] ?? $pdfDocument->page_names ?? [],
         ]);
 
         if ($newPath !== null && $oldPath !== $newPath) {
@@ -133,11 +131,12 @@ class PdfController extends Controller
     {
         $paths = array_filter([$pdfDocument->path, $pdfDocument->thumbnail_path]);
 
-        if ($paths !== [] && ! Storage::disk('local')->delete($paths)) {
-            throw new \RuntimeException('The PDF or its cover could not be deleted.');
-        }
-
+        // Remove the record first, so a failed file delete never leaves a record without its file.
         $pdfDocument->delete();
+
+        if ($paths !== []) {
+            Storage::disk('local')->delete($paths);
+        }
 
         return redirect()->route('home')->with('status', 'PDF verwijderd.');
     }
@@ -164,14 +163,17 @@ class PdfController extends Controller
 
     public function thumbnail(PdfDocument $pdfDocument): BinaryFileResponse
     {
-        abort_unless($pdfDocument->thumbnail_path, 404);
+        $thumbnailPath = $pdfDocument->thumbnail_path;
 
-        $path = Storage::disk('local')->path($pdfDocument->thumbnail_path);
+        abort_if($thumbnailPath === null || $thumbnailPath === '', 404);
+
+        $path = Storage::disk('local')->path($thumbnailPath);
 
         abort_unless(is_file($path), 404);
 
+        // The URL carries a version (v=updated_at), so the browser may keep the image for a day.
         $response = response()->file($path);
-        $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+        $response->headers->set('Cache-Control', 'private, max-age=86400');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
 
         return $response;

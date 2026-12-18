@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\ComponentSlot;
 use Livewire\Blaze\Exceptions\InvalidBlazeFoldUsageException;
-use Livewire\Blaze\Parser\Attribute;
-use Livewire\Blaze\Parser\Nodes\ComponentNode;
-use Livewire\Blaze\Parser\Nodes\SlotNode;
 use Livewire\Blaze\Runtime\BlazeRuntime;
 use Livewire\Blaze\Support\Utils;
 use ReflectionClass;
@@ -38,9 +35,9 @@ class BladeRenderer
     }
 
     /**
-     * Render a Blade template string in isolation by freezing and restoring compiler state.
+     * Render a component in isolation with the given props, attribute bag, slot contents and aware data.
      */
-    public function render(ComponentNode $component, string $path): string
+    public function render(string $path, array $data = [], array $attributes = [], array $slots = [], array $awareData = []): string
     {
         $temporaryCachePath = $this->getTemporaryCachePath();
 
@@ -77,7 +74,7 @@ class BladeRenderer
 
                     $input = $this->manager->compileForFolding($input, $this->blade->getPath());
 
-                    return $input;
+                    return (new FrontMatter)->compileVersion().$input;
                 },
             ],
             'precompilers' => fn (array $precompilers) => [
@@ -88,7 +85,13 @@ class BladeRenderer
                     }
 
                     return $input;
-                }
+                },
+                // Runs after component tags are compiled, so it covers the attributes of Blaze and Blade components
+                fn (string $input) => str_replace(
+                    '\Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute(',
+                    '\Livewire\Blaze\Runtime\BlazeRuntime::sanitizeFoldedAttribute(',
+                    $input,
+                ),
              ],
             'path' => null,
             'forElseCounter' => 0,
@@ -106,30 +109,20 @@ class BladeRenderer
 
         $obLevel = ob_get_level();
         $hash = Utils::hash($path);
-        $compiled = $temporaryCachePath . '/' . $hash . '.php';
+        $compiled = $this->blade->getCompiledPath($path);
         $fn = '__' . $hash;
 
         $this->manager->startFolding();
 
         try {
-            if (! file_exists($compiled) || filemtime($path) >= filemtime($compiled)) {
+            if (! file_exists($compiled) || filemtime($path) >= filemtime($compiled) || ! (new FrontMatter)->isCurrentVersion($compiled)) {
                 $this->blade->compile($path);
             }
 
-            $awareData = Arr::mapWithKeys($component->parentsAttributes, function (Attribute $attribute) {
-                return [$attribute->name => $attribute->getStaticValue()];
-            });
-
-            $attributes = Arr::mapWithKeys($component->attributes, function (Attribute $attribute) {
-                return [$attribute->name => $attribute->getStaticValue()];
-            });
-            
-            $slots = Arr::mapWithKeys($component->children, function (SlotNode $slot) {
-                return [$slot->name => new ComponentSlot($slot->content())];
-            });
+            $slots = array_map(fn (string $contents) => new ComponentSlot($contents), $slots);
 
             $this->runtime->pushData($awareData);
-            $this->runtime->pushData($attributes);
+            $this->runtime->pushData($data);
             $this->runtime->pushSlots($slots);
 
             ob_start();
@@ -138,7 +131,8 @@ class BladeRenderer
 
             $fn(
                 __blaze: $this->runtime,
-                __data: $attributes,
+                __data: $data,
+                __attributes: $attributes,
                 __slots: $slots,
             );
 

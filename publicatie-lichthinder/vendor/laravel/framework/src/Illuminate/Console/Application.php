@@ -19,8 +19,13 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+use function func_get_args;
 use function Illuminate\Support\artisan_binary;
 use function Illuminate\Support\php_binary;
+use function is_array;
+use function is_null;
+use function is_object;
+use function sprintf;
 
 class Application extends SymfonyApplication implements ApplicationContract
 {
@@ -41,7 +46,7 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * The output from the previous command.
      *
-     * @var \Symfony\Component\Console\Output\BufferedOutput
+     * @var \Symfony\Component\Console\Output\OutputInterface|null
      */
     protected $lastOutput;
 
@@ -62,8 +67,6 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Create a new Artisan console application.
      *
-     * @param  \Illuminate\Contracts\Container\Container  $laravel
-     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
      * @param  string  $version
      */
     public function __construct(Container $laravel, Dispatcher $events, $version)
@@ -148,7 +151,6 @@ class Application extends SymfonyApplication implements ApplicationContract
      * Run an Artisan console command by name.
      *
      * @param  \Symfony\Component\Console\Command\Command|string  $command
-     * @param  array  $parameters
      * @param  \Symfony\Component\Console\Output\OutputInterface|null  $outputBuffer
      * @return int
      *
@@ -172,7 +174,7 @@ class Application extends SymfonyApplication implements ApplicationContract
      *
      * @param  \Symfony\Component\Console\Command\Command|string  $command
      * @param  array  $parameters
-     * @return array<string, \Symfony\Component\Console\Input\ArrayInput>
+     * @return array{0: string, 1: \Symfony\Component\Console\Input\ArrayInput|\Symfony\Component\Console\Input\StringInput}
      */
     protected function parseCommand($command, $parameters)
     {
@@ -180,7 +182,7 @@ class Application extends SymfonyApplication implements ApplicationContract
             $callingClass = true;
 
             if (is_object($command)) {
-                $command = get_class($command);
+                $command = $command::class;
             }
 
             $command = $this->laravel->make($command)->getName();
@@ -314,7 +316,7 @@ class Application extends SymfonyApplication implements ApplicationContract
     #[\Override]
     protected function getDefaultInputDefinition(): InputDefinition
     {
-        return tap(parent::getDefaultInputDefinition(), function ($definition) {
+        return tap(parent::getDefaultInputDefinition(), function ($definition): void {
             $definition->addOption($this->getEnvironmentOption());
         });
     }

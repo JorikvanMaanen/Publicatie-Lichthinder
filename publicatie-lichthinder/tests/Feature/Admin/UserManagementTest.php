@@ -107,7 +107,7 @@ class UserManagementTest extends TestCase
             ->call('requestApprovalChange', $admin->id, User::APPROVAL_PENDING)
             ->assertSet('pendingApprovalUserId', $admin->id)
             ->call('confirmApprovalChange')
-            ->assertHasErrors(["approval.{$admin->id}"])
+            ->assertHasErrors(["approvals.{$admin->id}"])
             ->assertSet("approvals.{$admin->id}", User::APPROVAL_APPROVED);
 
         $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
@@ -278,7 +278,7 @@ class UserManagementTest extends TestCase
         Livewire::test(UserManagement::class)
             ->call('requestApprovalChange', $admin->id, User::APPROVAL_PENDING)
             ->call('confirmApprovalChange')
-            ->assertHasErrors(["approval.{$admin->id}"]);
+            ->assertHasErrors(["approvals.{$admin->id}"]);
 
         $this->assertSame(User::APPROVAL_APPROVED, $admin->fresh()->approval_status);
     }
