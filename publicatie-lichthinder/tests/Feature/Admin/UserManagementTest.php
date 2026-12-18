@@ -66,6 +66,54 @@ class UserManagementTest extends TestCase
         $this->assertTrue($user->fresh()->isAdmin());
     }
 
+    public function test_admin_can_open_and_close_the_mobile_user_editor(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => User::ROLE_ADMIN, 'approval_status' => User::APPROVAL_APPROVED])->save();
+        $user = User::factory()->create();
+
+        $this->actingAs($admin);
+
+        Livewire::test(UserManagement::class)
+            ->call('openUserEditor', $user->id)
+            ->assertSet('editingUserId', $user->id)
+            ->assertSee($user->email)
+            ->assertSeeHtml('id="mobile-user-role"')
+            ->assertSeeHtml('id="mobile-user-approval"')
+            ->call('closeUserEditor')
+            ->assertSet('editingUserId', null);
+    }
+
+    public function test_admin_can_view_but_not_change_their_own_account(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => User::ROLE_ADMIN, 'approval_status' => User::APPROVAL_APPROVED])->save();
+
+        $this->actingAs($admin);
+
+        Livewire::test(UserManagement::class)
+            ->call('openUserEditor', $admin->id)
+            ->assertSet('editingUserId', $admin->id)
+            ->assertSee($admin->email)
+            ->assertSee(__('Je kunt je eigen rol en goedkeuringsstatus niet aanpassen.'))
+            ->assertSeeHtml('title="Je kunt je eigen rol niet aanpassen."')
+            ->assertSeeHtml('title="Je kunt je eigen goedkeuringsstatus niet aanpassen."')
+            ->assertSeeHtml('disabled')
+            ->call('requestRoleChange', $admin->id, User::ROLE_USER)
+            ->assertSet('pendingRoleUserId', $admin->id)
+            ->call('confirmRoleChange')
+            ->assertHasErrors(["roles.{$admin->id}"])
+            ->assertSet("roles.{$admin->id}", User::ROLE_ADMIN)
+            ->call('requestApprovalChange', $admin->id, User::APPROVAL_PENDING)
+            ->assertSet('pendingApprovalUserId', $admin->id)
+            ->call('confirmApprovalChange')
+            ->assertHasErrors(["approval.{$admin->id}"])
+            ->assertSet("approvals.{$admin->id}", User::APPROVAL_APPROVED);
+
+        $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
+        $this->assertSame(User::APPROVAL_APPROVED, $admin->fresh()->approval_status);
+    }
+
     public function test_admin_can_cancel_a_role_change(): void
     {
         $admin = User::factory()->create();

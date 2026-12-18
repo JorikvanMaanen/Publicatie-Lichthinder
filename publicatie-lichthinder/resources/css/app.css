@@ -215,6 +215,13 @@
     .app-body table tbody tr:hover {
         background-color: rgb(184 216 235 / 24%);
     }
+
+    .app-body select:disabled {
+        background-color: #e4e4e7 !important;
+        color: #52525b !important;
+        cursor: not-allowed;
+        opacity: 1;
+    }
 }
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {
