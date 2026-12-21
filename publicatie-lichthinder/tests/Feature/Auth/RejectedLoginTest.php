@@ -31,9 +31,15 @@ class RejectedLoginTest extends TestCase
             'password' => 'password',
         ])
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email' => $message]);
+            ->assertSessionHas('login_rejection', $message);
 
-        $this->get(route('login'))->assertSee($message);
+        $loginPage = $this->get(route('login'));
+        $loginPage
+            ->assertOk()
+            ->assertSee($message);
+
+        $count = substr_count($loginPage->getContent(), $message);
+        $this->assertSame(1, $count, "The rejected-login message should only be rendered once; it was rendered {$count} times.");
 
         $this->assertGuest();
     }

@@ -5,6 +5,8 @@
             :description="__('Log in to view available documents.')"
         />
 
+        <x-auth-session-status class="text-center" :status="session('status')" />
+
         @if (session('login_rejection'))
             <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {{ session('login_rejection') }}
@@ -13,7 +15,7 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6">
             @csrf
 
             <flux:input
