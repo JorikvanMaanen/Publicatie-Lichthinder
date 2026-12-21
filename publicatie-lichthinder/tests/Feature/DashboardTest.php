@@ -23,5 +23,7 @@ class HomeTest extends TestCase
 
         $response = $this->get(route('home'));
         $response->assertOk();
+        $response->assertSee('Welkom bij de Lichtdatabank');
+        $response->assertSee('Bekijk hieronder de beschikbare publicaties en documenten over lichthinder.');
     }
 }
