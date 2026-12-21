@@ -68,13 +68,14 @@ class FortifyServiceProvider extends ServiceProvider
 
                 if ($rejected) {
                     $request->session()->flash('login_rejection', $message);
+
+                    throw ValidationException::withMessages([])
+                        ->redirectTo(route('login'));
                 }
 
                 throw ValidationException::withMessages([
                     'email' => [$message],
-                ])->redirectTo($rejected
-                    ? route('login')
-                    : route('auth.account-created'));
+                ])->redirectTo(route('auth.account-created'));
             }
 
             return $user;
