@@ -116,6 +116,36 @@
                 @enderror
             </div>
 
+            <div class="flex flex-col gap-2">
+                <p class="text-sm font-medium">Tabs voor de inhoud (optioneel)</p>
+                <p class="text-sm text-zinc-600">Vul dit in als de inhoud niet automatisch uit de PDF komt. Staan hier tabs, dan worden die gebruikt in plaats van de koppen uit de PDF.</p>
+                <div class="flex flex-col gap-2">
+                    @foreach (old('tabs', $pdfDocument?->page_names ?? []) as $index => $tab)
+                    <div data-pdf-tab class="flex items-center gap-2">
+                        <input name="tabs[{{ $index }}][title]" value="{{ $tab['title'] ?? '' }}" type="text" maxlength="255" placeholder="Titel" aria-label="Titel van de tab" class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
+                        <input name="tabs[{{ $index }}][page]" value="{{ $tab['page'] ?? '' }}" type="number" min="1" placeholder="Pagina" aria-label="Paginanummer" class="w-24 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
+                        <button type="button" data-pdf-tab-remove aria-label="Tab verwijderen" class="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm text-zinc-800 hover:bg-zinc-200">&times;</button>
+                    </div>
+                    @endforeach
+                    <template data-pdf-tab-template>
+                    <div data-pdf-tab class="flex items-center gap-2">
+                        <input name="tabs[__index__][title]" value="" type="text" maxlength="255" placeholder="Titel" aria-label="Titel van de tab" class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
+                        <input name="tabs[__index__][page]" value="" type="number" min="1" placeholder="Pagina" aria-label="Paginanummer" class="w-24 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
+                        <button type="button" data-pdf-tab-remove aria-label="Tab verwijderen" class="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm text-zinc-800 hover:bg-zinc-200">&times;</button>
+                    </div>
+                    </template>
+                </div>
+                <button type="button" data-pdf-tab-add class="w-fit rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-200">
+                    Tab toevoegen
+                </button>
+                @error('tabs')
+                    <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+                @error('tabs.*')
+                    <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
             <button
                 type="submit"
                 class="w-fit rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"

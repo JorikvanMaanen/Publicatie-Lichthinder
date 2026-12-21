@@ -3,6 +3,7 @@
     'pdfUrl',
     'restrictPdfInteraction' => false,
     'searchable' => false,
+    'tabs' => [],
 ])
 
 <section
@@ -13,12 +14,18 @@
 
     <aside class="{{ $searchable ? 'hidden sm:block' : '' }} nsvv-panel-soft h-full w-56 shrink-0 overflow-y-auto border-r border-zinc-300 p-3 sm:w-64 lg:w-72">
         <h2 class="mb-2 text-sm font-semibold">{{ __('Inhoud') }}</h2>
+        <div role="group" aria-label="{{ __('Inhoud tonen') }}" class="mb-3 grid grid-cols-2 rounded-lg bg-zinc-100 p-1">
+            <button type="button" data-pdf-nav-mode="chapters" aria-pressed="true" class="rounded-md px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-200 aria-pressed:bg-white aria-pressed:text-zinc-900 aria-pressed:shadow-sm">{{ __('Hoofdstukken') }}</button>
+            <button type="button" data-pdf-nav-mode="thumbnails" aria-pressed="false" class="rounded-md px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-200 aria-pressed:bg-white aria-pressed:text-zinc-900 aria-pressed:shadow-sm">{{ __("Pagina's") }}</button>
+        </div>
         <nav
             data-pdf-pages
             data-page-label="{{ __('Pagina :page', ['page' => '__page__']) }}"
+            data-pdf-tabs="{{ json_encode($tabs) }}"
             aria-label="{{ __('Navigatie door :title', ['title' => $title]) }}"
             class="flex flex-col gap-1"
         ></nav>
+        <div data-pdf-thumbnails hidden class="grid grid-cols-2 gap-3"></div>
     </aside>
 
     <div class="nsvv-panel relative min-h-0 w-full flex-1 overflow-hidden">
@@ -54,6 +61,7 @@
             data-pdf-viewer
             data-pdf-url="{{ $pdfUrl }}"
             data-watermark-name="{{ auth()->user()->name }}"
+            data-watermark-settings="{{ json_encode(\App\Services\WatermarkSettings::get()) }}"
             class="nsvv-panel-soft absolute inset-x-0 bottom-0 {{ $searchable ? 'top-16' : 'top-0' }} overflow-y-auto scroll-smooth"
             aria-label="{{ $title }}"
         >

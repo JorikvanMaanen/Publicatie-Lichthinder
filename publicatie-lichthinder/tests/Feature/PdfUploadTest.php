@@ -239,6 +239,37 @@ class PdfUploadTest extends TestCase
         Storage::disk('local')->assertMissing('pdf-thumbnails/cover.png');
     }
 
+    public function test_admin_can_add_tabs_that_the_viewer_uses(): void
+    {
+        Storage::fake('local');
+        $this->actingAs($this->approvedAdmin());
+
+        Storage::disk('local')->put('pdfs/document.pdf', '%PDF-1.4 document');
+        $pdfDocument = PdfDocument::query()->create(['name' => 'Document', 'path' => 'pdfs/document.pdf']);
+
+        $this->put(route('pdfs.update', $pdfDocument), [
+            'name' => 'Document',
+            'tabs' => [
+                ['title' => 'Bijlagen', 'page' => '12'],
+                ['title' => '', 'page' => ''],
+                ['title' => 'Inleiding', 'page' => '2'],
+            ],
+        ])->assertRedirect(route('home'));
+
+        $this->assertSame([
+            ['title' => 'Inleiding', 'page' => 2],
+            ['title' => 'Bijlagen', 'page' => 12],
+        ], $pdfDocument->refresh()->page_names);
+
+        $this->get(route('pdfs.edit', $pdfDocument))->assertOk()->assertSee('value="Inleiding"', false);
+        $this->get(route('pdfs.show', $pdfDocument))->assertOk()->assertSee('Inleiding');
+
+        $this->put(route('pdfs.update', $pdfDocument), [
+            'name' => 'Document',
+            'tabs' => [['title' => 'Zonder pagina', 'page' => '']],
+        ])->assertSessionHasErrors('tabs.0.page');
+    }
+
     public function test_upload_rejects_files_that_are_not_pdfs(): void
     {
         Storage::fake('local');

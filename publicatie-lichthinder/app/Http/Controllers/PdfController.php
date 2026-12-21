@@ -35,10 +35,17 @@ class PdfController extends Controller
             'pdf' => ['required', 'file', 'mimes:pdf'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
+            'tabs' => ['nullable', 'array', 'max:200'],
+            'tabs.*.title' => ['nullable', 'required_with:tabs.*.page', 'string', 'max:255'],
+            'tabs.*.page' => ['nullable', 'required_with:tabs.*.title', 'integer', 'min:1', 'max:100000'],
         ], [
             'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
+            'tabs.*.title.required_with' => 'Vul bij elke tab een titel in.',
+            'tabs.*.page.required_with' => 'Vul bij elke tab een paginanummer in.',
+            'tabs.*.page.integer' => 'Het paginanummer van een tab moet een getal zijn.',
+            'tabs.*.page.min' => 'Het paginanummer van een tab moet 1 of hoger zijn.',
         ]);
 
         $path = $validated['pdf']->store('pdfs', 'local');
@@ -57,6 +64,7 @@ class PdfController extends Controller
             'name' => $validated['name'],
             'path' => $path,
             'thumbnail_path' => $thumbnailPath,
+            'page_names' => $this->tabs($validated),
         ]);
 
         return redirect()->route('home')->with('status', 'PDF toegevoegd.');
@@ -69,10 +77,17 @@ class PdfController extends Controller
             'pdf' => ['nullable', 'file', 'mimes:pdf'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'thumbnail' => ['nullable', 'file', 'mimes:png', 'max:2048'],
+            'tabs' => ['nullable', 'array', 'max:200'],
+            'tabs.*.title' => ['nullable', 'required_with:tabs.*.page', 'string', 'max:255'],
+            'tabs.*.page' => ['nullable', 'required_with:tabs.*.title', 'integer', 'min:1', 'max:100000'],
         ], [
             'pdf.uploaded' => 'De PDF is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'cover.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
             'thumbnail.uploaded' => 'De voorpagina-afbeelding is niet volledig ontvangen. De uploadlimiet van PHP is waarschijnlijk overschreden. Verhoog upload_max_filesize in de actieve php.ini en herstart de PHP-server.',
+            'tabs.*.title.required_with' => 'Vul bij elke tab een titel in.',
+            'tabs.*.page.required_with' => 'Vul bij elke tab een paginanummer in.',
+            'tabs.*.page.integer' => 'Het paginanummer van een tab moet een getal zijn.',
+            'tabs.*.page.min' => 'Het paginanummer van een tab moet 1 of hoger zijn.',
         ]);
 
         $disk = Storage::disk('local');
@@ -97,6 +112,7 @@ class PdfController extends Controller
             'path' => $newPath ?? $oldPath,
             'thumbnail_path' => $newThumbnailPath
                 ?? ($newPath !== null ? null : $oldThumbnailPath),
+            'page_names' => $this->tabs($validated),
         ]);
 
         if ($newPath !== null && $oldPath !== $newPath) {
@@ -139,6 +155,27 @@ class PdfController extends Controller
         }
 
         return redirect()->route('home')->with('status', 'PDF verwijderd.');
+    }
+
+    /**
+     * The tabs entered by hand, without empty rows and sorted by page.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return list<array{title: string, page: int}>|null
+     */
+    private function tabs(array $validated): ?array
+    {
+        $tabs = [];
+
+        foreach (is_array($validated['tabs'] ?? null) ? $validated['tabs'] : [] as $tab) {
+            if (filled($tab['title'] ?? null) && filled($tab['page'] ?? null)) {
+                $tabs[] = ['title' => trim((string) $tab['title']), 'page' => (int) $tab['page']];
+            }
+        }
+
+        usort($tabs, fn (array $a, array $b): int => $a['page'] <=> $b['page']);
+
+        return $tabs === [] ? null : $tabs;
     }
 
     public function show(PdfDocument $pdfDocument): View

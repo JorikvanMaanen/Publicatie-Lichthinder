@@ -4,5 +4,6 @@
         :pdf-url="route('pdfs.file', $pdfDocument)"
         :restrict-pdf-interaction="true"
         :searchable="true"
+        :tabs="$pdfDocument->page_names ?? []"
     />
 </x-layouts::app>

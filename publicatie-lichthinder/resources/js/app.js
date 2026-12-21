@@ -69,7 +69,11 @@ const resizeCoverImage = async (file) => {
     }
 };
 
-const addWatermarkToCanvas = (canvas, name, timeString) => {
+// Color 0 is the original grey; 1-360 is a hue on the color wheel.
+const watermarkColor = (color) => (color > 0 ? `hsl(${color} 70% 35%)` : '#333');
+
+const addWatermarkToCanvas = (canvas, name, timeString, settings = {}) => {
+    const { opacity = 24, size = 100, density = 100, color = 0, angle = 30 } = settings;
     const context = canvas.getContext('2d');
 
     if (!context) {
@@ -77,26 +81,26 @@ const addWatermarkToCanvas = (canvas, name, timeString) => {
     }
 
     const text = `${name} · ${timeString}`;
-    const fontSize = Math.max(12, canvas.width / 60);
+    const fontSize = Math.max(12, canvas.width / 60) * (size / 100);
 
     context.save();
     context.font = `700 ${fontSize}px sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.globalAlpha = 0.24;
+    context.globalAlpha = opacity / 100;
 
     context.lineWidth = Math.max(2, fontSize * 0.12);
     context.lineJoin = 'round';
     context.strokeStyle = '#fff';
-    context.fillStyle = '#333';
+    context.fillStyle = watermarkColor(color);
 
-    const stepX = context.measureText(text).width + fontSize * 5;
-    const stepY = fontSize * 9;
+    const stepX = (context.measureText(text).width + fontSize * 5) * (100 / density);
+    const stepY = fontSize * 9 * (100 / density);
     const patternWidth = canvas.width + canvas.height;
     const patternHeight = canvas.width + canvas.height;
 
     context.translate(canvas.width / 2, canvas.height / 2);
-    context.rotate(-Math.PI / 6);
+    context.rotate((-angle * Math.PI) / 180);
 
     for (let y = -patternHeight; y < patternHeight; y += stepY) {
         for (let x = -patternWidth; x < patternWidth; x += stepX) {
@@ -427,11 +431,26 @@ const renderPdfViewer = async (viewer, pdfjs) => {
 
         viewer.insertBefore(fragment, errorMessage);
 
-        pdf.getOutline().then(async (outline) => {
-            if (pageLinks && outline?.length) {
-                pageLinks.replaceChildren(await renderPdfOutline(pdf, outline));
-            }
-        }).catch((error) => console.warn('Could not read the PDF bookmarks.', error));
+        // Tabs entered by hand on the edit page come first; otherwise the PDF's own bookmarks.
+        const manualTabs = JSON.parse(pageLinks?.dataset.pdfTabs || '[]').filter(({ page }) => page <= pdf.numPages);
+
+        if (manualTabs.length > 0) {
+            pageLinks.replaceChildren(...manualTabs.map(({ title, page }) => {
+                const link = document.createElement('a');
+                link.href = `#pdf-page-${page}`;
+                link.dataset.pdfPage = String(page);
+                link.textContent = title;
+                link.className = 'rounded-md px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200';
+
+                return link;
+            }));
+        } else {
+            pdf.getOutline().then(async (outline) => {
+                if (pageLinks && outline?.length) {
+                    pageLinks.replaceChildren(await renderPdfOutline(pdf, outline));
+                }
+            }).catch((error) => console.warn('Could not read the PDF bookmarks.', error));
+        }
 
         const getScale = (page) => Math.min(viewer.clientWidth - 32, 1000) / page.view[2];
         const setPageSize = (pageData) => {
@@ -472,7 +491,7 @@ const renderPdfViewer = async (viewer, pdfjs) => {
                     background: 'rgb(255, 255, 255)',
                 }).promise;
 
-                addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime);
+                addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime, JSON.parse(viewer.dataset.watermarkSettings || '{}'));
 
                 if (searchEnabled && pageData.textDivs.length === 0) {
                     const textLayerContainer = document.createElement('div');
@@ -530,6 +549,8 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             pageData.pageContainer.dataset.pageIndex = String(index);
             observer.observe(pageData.pageContainer);
         });
+
+        initializePdfThumbnails(viewer, pages, watermarkDateTime);
 
         // When the window gets wider or narrower, scale the pages along and redraw the visible ones.
         let viewerWidth = viewer.clientWidth;
@@ -793,6 +814,137 @@ document.addEventListener('click', (event) => {
     event.preventDefault();
     history.replaceState(null, '', link.getAttribute('href'));
     viewer.scrollTo({ top: page.offsetTop + (Number(link.dataset.pdfY) || 0) * page.offsetHeight, behavior: 'smooth' });
+});
+
+// Live preview on the watermark settings page: a blank page with a few grey text lines and the watermark.
+const drawWatermarkPreview = () => {
+    const canvas = document.querySelector('[data-watermark-preview]');
+    const form = canvas?.closest('[data-watermark-form]');
+    const context = canvas?.getContext('2d');
+
+    if (!context) {
+        return;
+    }
+
+    const settings = {};
+    form.querySelectorAll('[data-watermark-setting]').forEach((input) => {
+        const field = input.dataset.watermarkSetting;
+        const label = form.querySelector(`[data-watermark-value="${field}"]`);
+        settings[field] = Number(input.value);
+
+        if (field === 'color') {
+            label.textContent = settings.color > 0 ? 'Kleur' : 'Grijs';
+            label.style.setProperty('--swatch', watermarkColor(settings.color));
+        } else {
+            label.textContent = `${input.value}${input.dataset.unit}`;
+        }
+    });
+
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#d4d4d8';
+    for (let y = 120; y < canvas.height - 100; y += 48) {
+        context.fillRect(100, y, (y / 48) % 5 === 0 ? 500 : 800, 18);
+    }
+
+    const time = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date());
+    addWatermarkToCanvas(canvas, canvas.dataset.watermarkName || 'Gebruiker', time, settings);
+};
+
+document.addEventListener('input', (event) => {
+    if (event.target instanceof Element && event.target.matches('[data-watermark-setting]')) {
+        drawWatermarkPreview();
+    }
+});
+
+// "Standaard" puts every slider back to the default; the input event lets Livewire and the preview follow.
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-watermark-reset]') : null;
+
+    button?.closest('[data-watermark-form]').querySelectorAll('[data-watermark-setting]').forEach((input) => {
+        input.value = input.dataset.default;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+});
+document.addEventListener('DOMContentLoaded', drawWatermarkPreview);
+document.addEventListener('livewire:navigated', drawWatermarkPreview);
+
+// "Pagina's" in the sidebar: a small preview of every page, drawn only when it scrolls into view.
+const initializePdfThumbnails = (viewer, pages, watermarkDateTime) => {
+    const container = viewer.closest('section')?.querySelector('[data-pdf-thumbnails]');
+
+    if (!container) {
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) {
+                continue;
+            }
+
+            observer.unobserve(entry.target);
+            const { page } = pages[Number(entry.target.dataset.pageIndex)];
+            const canvas = entry.target.querySelector('canvas');
+            const viewport = page.getViewport({ scale: (canvas.clientWidth * (window.devicePixelRatio || 1)) / page.view[2] });
+
+            canvas.width = Math.floor(viewport.width);
+            canvas.height = Math.floor(viewport.height);
+            page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport, background: 'rgb(255, 255, 255)' }).promise
+                .then(() => addWatermarkToCanvas(canvas, viewer.dataset.watermarkName || 'Gebruiker', watermarkDateTime, JSON.parse(viewer.dataset.watermarkSettings || '{}')))
+                .catch((error) => console.warn('Could not draw the page preview.', error));
+        }
+    }, { root: container.closest('aside'), rootMargin: '200px 0px' });
+
+    container.replaceChildren(...pages.map(({ page, pageNumber }, index) => {
+        const link = document.createElement('a');
+        const canvas = document.createElement('canvas');
+        const label = document.createElement('span');
+
+        link.href = `#pdf-page-${pageNumber}`;
+        link.dataset.pdfPage = String(pageNumber);
+        link.dataset.pageIndex = String(index);
+        link.className = 'flex flex-col items-center gap-1 rounded-md p-1 text-xs text-zinc-700 hover:bg-zinc-200';
+        canvas.className = 'w-full border border-zinc-300 bg-white shadow-sm';
+        canvas.style.aspectRatio = `${page.view[2]} / ${page.view[3]}`;
+        canvas.setAttribute('aria-hidden', 'true');
+        label.textContent = String(pageNumber);
+        link.append(canvas, label);
+        observer.observe(link);
+
+        return link;
+    }));
+};
+
+// Switch the sidebar between chapters and page previews.
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-pdf-nav-mode]') : null;
+    const aside = button?.closest('aside');
+
+    if (!aside) {
+        return;
+    }
+
+    const showThumbnails = button.dataset.pdfNavMode === 'thumbnails';
+    aside.querySelector('[data-pdf-pages]').hidden = showThumbnails;
+    aside.querySelector('[data-pdf-thumbnails]').hidden = !showThumbnails;
+    aside.querySelectorAll('[data-pdf-nav-mode]').forEach((modeButton) => {
+        modeButton.setAttribute('aria-pressed', String(modeButton === button));
+    });
+});
+
+// Add and remove rows for the tabs on the PDF edit page.
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element
+        ? event.target.closest('[data-pdf-tab-add], [data-pdf-tab-remove]')
+        : null;
+
+    if (button?.matches('[data-pdf-tab-remove]')) {
+        button.closest('[data-pdf-tab]')?.remove();
+    } else if (button) {
+        const template = document.querySelector('[data-pdf-tab-template]');
+        template.insertAdjacentHTML('beforebegin', template.innerHTML.replaceAll('__index__', String(Date.now())));
+    }
 });
 
 document.addEventListener('DOMContentLoaded', initializePdfViewers);
