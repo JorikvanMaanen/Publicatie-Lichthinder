@@ -5,6 +5,11 @@
         <div class="grid auto-rows-min gap-4 p-6 md:grid-cols-3 lg:p-8">
             <x-auth-session-status class="md:col-span-3" :status="session('status')" />
 
+            <section class="md:col-span-3">
+                <h1 class="text-2xl font-semibold">Welkom bij de Lichtdatabank</h1>
+                <p class="mt-2 text-zinc-700">Bekijk hieronder de beschikbare publicaties en documenten over lichthinder.</p>
+            </section>
+
             @foreach ($pdfDocuments as $pdfDocument)
                 <div class="relative">
                     <a href="{{ route('pdfs.show', $pdfDocument) }}" wire:navigate class="block">
