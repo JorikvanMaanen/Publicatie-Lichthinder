@@ -6560,3 +6560,11 @@ Stack trace:
 #60 C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php(23): require_once('C://Users//j_van//...')
 #61 {main}
 "} 
+[2026-12-21 09:17:07] local.ERROR: Too few arguments to function PHPUnit\TextUI\XmlConfiguration\Loader::__construct(), 0 passed in C:\Users\j_van\Desktop\school\Publicatie Lichthinder\app\Publicatie Lichthinder\publicatie-lichthinder\storage\framework\lsp-a0e278bf3e803b5b.php on line 166 and exactly 1 expected {"exception":"[object] (ArgumentCountError(code: 0): Too few arguments to function PHPUnit\\TextUI\\XmlConfiguration\\Loader::__construct(), 0 passed in C:\\Users\\j_van\\Desktop\\school\\Publicatie Lichthinder\\app\\Publicatie Lichthinder\\publicatie-lichthinder\\storage\\framework\\lsp-a0e278bf3e803b5b.php on line 166 and exactly 1 expected at C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/Loader.php:99)
+[stacktrace]
+#0 C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/storage/framework/lsp-a0e278bf3e803b5b.php(166): PHPUnit/TextUI/XmlConfiguration/Loader->__construct()
+#1 C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/storage/framework/lsp-a0e278bf3e803b5b.php(128): class@anonymous->loadConfig()
+#2 C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/storage/framework/lsp-a0e278bf3e803b5b.php(75): class@anonymous->getTestSuites()
+#3 C:/Users/j_van/Desktop/school/Publicatie Lichthinder/app/Publicatie Lichthinder/publicatie-lichthinder/storage/framework/lsp-a0e278bf3e803b5b.php(294): class@anonymous->all()
+#4 {main}
+"} 
