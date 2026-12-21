@@ -69,6 +69,9 @@ const resizeCoverImage = async (file) => {
     }
 };
 
+// Chapter and tab names longer than 50 characters end in an ellipsis; the full name shows on hover.
+const truncateTitle = (title, max = 50) => (title.length > max ? `${title.slice(0, max).trimEnd()}…` : title);
+
 // Color 0 is the original grey; 1-360 is a hue on the color wheel.
 const watermarkColor = (color) => (color > 0 ? `hsl(${color} 70% 35%)` : '#333');
 
@@ -414,8 +417,8 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             const pageLink = document.createElement('a');
 
             pageContainer.id = `pdf-page-${pageNumber}`;
-            pageContainer.className = 'relative z-10 mx-auto mb-4 flex w-fit max-w-[calc(100%-2rem)] justify-center overflow-hidden bg-white shadow-sm';
-            canvas.className = 'block h-auto max-w-full';
+            pageContainer.className = 'relative z-10 mx-auto mb-4 flex w-fit justify-center overflow-hidden bg-white shadow-sm';
+            canvas.className = 'block';
             pageContainer.append(canvas);
             fragment.append(pageContainer);
             pages.push({ pageNumber, pageContainer, canvas, text: '', searchItems: [], textDivs: [] });
@@ -439,7 +442,8 @@ const renderPdfViewer = async (viewer, pdfjs) => {
                 const link = document.createElement('a');
                 link.href = `#pdf-page-${page}`;
                 link.dataset.pdfPage = String(page);
-                link.textContent = title;
+                link.textContent = truncateTitle(title);
+                link.title = title;
                 link.className = 'rounded-md px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200';
 
                 return link;
@@ -452,7 +456,10 @@ const renderPdfViewer = async (viewer, pdfjs) => {
             }).catch((error) => console.warn('Could not read the PDF bookmarks.', error));
         }
 
-        const getScale = (page) => Math.min(viewer.clientWidth - 32, 1000) / page.view[2];
+        // The zoom (+ and -) is remembered in this browser; 1 = the page fits the viewer width.
+        const zoomLevels = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+        let zoom = zoomLevels.includes(Number(localStorage.getItem('pdf-zoom'))) ? Number(localStorage.getItem('pdf-zoom')) : 1;
+        const getScale = (page) => (Math.min(viewer.clientWidth - 32, 1000) / page.view[2]) * zoom;
         const setPageSize = (pageData) => {
             const baseViewport = pageData.page.getViewport({ scale: 1 });
             pageData.scale = getScale(pageData.page);
@@ -553,13 +560,8 @@ const renderPdfViewer = async (viewer, pdfjs) => {
         initializePdfThumbnails(viewer, pages, watermarkDateTime);
 
         // When the window gets wider or narrower, scale the pages along and redraw the visible ones.
-        let viewerWidth = viewer.clientWidth;
-        new ResizeObserver(() => {
-            if (viewer.clientWidth === viewerWidth) {
-                return;
-            }
-
-            viewerWidth = viewer.clientWidth;
+        const rescale = () => {
+            const scrollRatio = viewer.scrollTop / (viewer.scrollHeight || 1);
 
             for (const pageData of pages) {
                 setPageSize(pageData);
@@ -574,7 +576,42 @@ const renderPdfViewer = async (viewer, pdfjs) => {
                     }
                 }
             }
+
+            // Stay at the same place in the document after the pages change size.
+            viewer.scrollTop = scrollRatio * viewer.scrollHeight;
+        };
+
+        let viewerWidth = viewer.clientWidth;
+        new ResizeObserver(() => {
+            if (viewer.clientWidth !== viewerWidth) {
+                viewerWidth = viewer.clientWidth;
+                rescale();
+            }
         }).observe(viewer);
+
+        const zoomControls = viewer.parentElement.querySelector('[data-pdf-zoom]');
+        const showZoom = () => {
+            zoomControls.querySelector('[data-pdf-zoom-value]').textContent = `${Math.round(zoom * 100)}%`;
+            zoomControls.querySelector('[data-pdf-zoom-step="-1"]').disabled = zoom === zoomLevels[0];
+            zoomControls.querySelector('[data-pdf-zoom-step="1"]').disabled = zoom === zoomLevels.at(-1);
+        };
+
+        zoomControls?.addEventListener('click', (event) => {
+            const step = Number(event.target.closest('[data-pdf-zoom-step]')?.dataset.pdfZoomStep);
+            const next = zoomLevels[zoomLevels.indexOf(zoom) + step];
+
+            if (next) {
+                zoom = next;
+                localStorage.setItem('pdf-zoom', String(zoom));
+                showZoom();
+                rescale();
+            }
+        });
+
+        if (zoomControls) {
+            zoomControls.hidden = false;
+            showZoom();
+        }
 
         initializePdfSearch(viewer, pages);
         viewer.querySelector('[data-pdf-fallback]')?.remove();
@@ -673,7 +710,8 @@ const renderPdfOutline = async (pdf, items) => {
             // A bookmark without a destination in this document stays as plain text.
         }
 
-        link.textContent = title;
+        link.textContent = truncateTitle(title);
+        link.title = title;
         link.className = 'min-w-0 flex-1 rounded-md px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200';
         row.className = 'flex items-start';
         row.append(link);

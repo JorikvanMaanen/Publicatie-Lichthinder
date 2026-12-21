@@ -58,6 +58,17 @@
             </div>
         @endif
         <div
+            data-pdf-zoom
+            hidden
+            role="group"
+            aria-label="{{ __('Zoom') }}"
+            class="absolute bottom-4 right-6 z-30 flex items-center gap-1 rounded-lg border border-zinc-300 bg-white p-1 shadow-md"
+        >
+            <button type="button" data-pdf-zoom-step="-1" aria-label="{{ __('Uitzoomen') }}" class="flex size-9 items-center justify-center rounded-md text-lg font-semibold text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">&minus;</button>
+            <span data-pdf-zoom-value aria-live="polite" class="w-12 text-center text-sm tabular-nums text-zinc-700">100%</span>
+            <button type="button" data-pdf-zoom-step="1" aria-label="{{ __('Inzoomen') }}" class="flex size-9 items-center justify-center rounded-md text-lg font-semibold text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">+</button>
+        </div>
+        <div
             data-pdf-viewer
             data-pdf-url="{{ $pdfUrl }}"
             data-watermark-name="{{ auth()->user()->name }}"

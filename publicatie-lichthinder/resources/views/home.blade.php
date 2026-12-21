@@ -36,7 +36,7 @@
                                 </div>
                             @endif
                         </div>
-                        <p class="mt-2 text-center">{{ $pdfDocument->name }}</p>
+                        <p class="mt-2 text-center" title="{{ $pdfDocument->name }}">{{ Str::limit($pdfDocument->name, 70) }}</p>
                     </a>
                     @can('manage-users')
                         <a
