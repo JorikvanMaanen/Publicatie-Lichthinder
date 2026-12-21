@@ -4,6 +4,10 @@
 # Logs (they can contain e-mail addresses and reset links)
 *.log
 
+# Stray installs in the repository root
+/node_modules
+/vendor
+
 # Operating system
 .DS_Store
 Thumbs.db
